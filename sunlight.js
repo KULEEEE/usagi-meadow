@@ -1,0 +1,70 @@
+import * as T from 'three'
+
+// Cache a depth pass of stationary geometry. A second, moving mask represents
+// the small gaps in leaves above the paths. Both maps share the same sun.
+export function sunlight(scene,renderer,lawn,park){
+ const sky=new T.HemisphereLight(0xc2dcff,0xffb387,1.33)
+ const sun=new T.DirectionalLight(0xffe0b0,2.76)
+ sun.position.set(-9,10,5)
+ const bounce=new T.DirectionalLight(0xffedc9,1.18)
+ bounce.position.set(2,3,-6)
+ scene.add(sun,bounce,sky)
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.autoUpdate=false
+ sun.castShadow=true
+ sun.shadow.mapSize.set(1024,1024)
+ Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.5,far:33})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.normalBias=.018
+ sun.shadow.bias=-.00027
+ let seed=538
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const c=document.createElement('canvas');c.width=c.height=512
+ const g=c.getContext('2d')
+ g.fillStyle='#fff';g.fillRect(0,0,512,512)
+ for(let i=0;i<43;i++){
+  const x=rand()*512,y=rand()*512
+  for(let j=0;j<85;j++){
+   const u=x+(rand()-.5)*91,v=y+(rand()-.5)*64
+   g.fillStyle='rgba(0,0,0,'+(.12+.3*rand())+')'
+   g.beginPath();g.ellipse(u,v,5+rand()*13,2+rand()*6,rand()*3,0,7);g.fill()
+  }
+ }
+ const leaves=new T.CanvasTexture(c)
+ leaves.wrapS=leaves.wrapT=T.RepeatWrapping
+ const wind={value:new T.Vector2()},strength={value:1}
+ const floors=[]
+ for(const group of [lawn,park]){
+  group.traverse(o=>{
+   if(!o.isMesh||o.material.transparent)return
+   if(o.parent===group&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>=14){
+    let mat=new T.MeshLambertMaterial({map:o.material.map})
+    floors.push(mat)
+    mat.onBeforeCompile=s=>{
+     s.uniforms.leaves={value:leaves};s.uniforms.drift=wind;s.uniforms.strength=strength
+     s.fragmentShader='uniform sampler2D leaves;uniform vec2 drift;uniform float strength;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       vec2 coord=vMapUv*vec2(3.8,3.);
+       float mask=texture2D(leaves,coord+drift,.95).r;
+       float holes=texture2D(leaves,coord*1.82-drift,1.35).r;
+       float light=smoothstep(.09,.94,mask*.75+holes*.25);
+       outgoingLight*=mix(vec3(1.),mix(vec3(.37,.49,.72),vec3(1.22,1.14,1.02),light),strength);
+       #include <opaque_fragment>`)
+    }
+    o.material=mat;o.receiveShadow=true
+   }else if(o.material.isMeshLambertMaterial&&!o.material.alphaTest){
+    o.castShadow=true
+    o.receiveShadow=!o.isInstancedMesh
+   }
+  })
+ }
+ function change(urban){
+  renderer.shadowMap.needsUpdate=true
+  sky.intensity=urban?1.34:1.49
+  sun.intensity=urban?2.87:2.58
+  strength.value=urban?.9:.81
+ }
+ return {change,tick(t){
+  wind.value.set(.008*Math.sin(t*.75),.006*Math.cos(t*.6))
+ }}
+}

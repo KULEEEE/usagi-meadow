@@ -115,14 +115,14 @@ export function meadow(scene){
  a.push(new T.Sphere(new T.Vector3(v[12],v[13],v[14]),a[0].getMaxScaleOnAxis()*1.4+.075))
  }
  let quality=1
- function update(camera,t){
+ function update(camera,t,shadowPass=false){
  mill.rotation.z=t*.49;wind.value=t
  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  batches.forEach((m,i)=>{
   let n=0
   lists[i].forEach(([matrix,color,s],k)=>{
    if(i===3&&Math.floor(k/6)%4>quality+1||i===5&&k%4>quality+1)return
-   if(!frustum.intersectsSphere(s))return
+   if(!shadowPass&&!frustum.intersectsSphere(s))return
    m.setMatrixAt(n,matrix);m.setColorAt(n++,c.setHex(color))
   })
   m.count=n;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true

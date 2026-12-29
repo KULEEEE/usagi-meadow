@@ -36,3 +36,9 @@ tapgol.js가 공원의 기와 지붕, 단청, 팔각정, 석탑, 보호각, 삼�
 - [LocationQuest](https://github.com/gelb2/LocationQuest) · Apache-2.0. 서울 지도 게임의 지역 전환과 탐색 흐름 참고. 두 저장소 모두 README와 라이선스 정보를 확인했으며 코드, 모델, 음원과 타일은 복사하지 않았다.
 - [서울관광재단 Visit Seoul](https://korean.visitseoul.net/nature/%ED%83%91%EA%B3%A8%EA%B3%B5%EC%9B%90/KOP001577) 삼일문, [GPSmyCity](https://www.gpsmycity.com/attractions/tapgol-park-2353.html) 팔각정, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Korea-Seoul-Tapgol_Park_10_Storied_Pagoda_at_Wongaksa_0095-06.JPG) 석탑과 유리 보호각, [조선비즈](https://biz.chosun.com/site/data/html_dir/2014/08/01/2014080102227.html) 수목과 입구 배치. 사진과 기사는 형태 참고에만 사용했다. 외부 사진이나 텍스처는 배포물에 포함하지 않는다.
 - 실행 엔진 Three.js MIT. 공용 우사기 GLB와 음성은 v3 제공본 그대로이며 외부 재사용 권리를 별도로 확인하지 않았다.
+
+## v5 · 나뭇잎 그늘과 수확 반동
+
+풀을 잡은 채 위로 당기면 뿌리가 움직이는 폭이 점점 줄고 몸이 뒤로 기운다. 금빛 고리와 ‘지금 놓기!’에 맞춰 손을 떼면 완벽 수확이다. 짧은 멈춤 뒤 흙과 잎이 퍼지며 완벽 수확에는 추가 타격음과 빛줄기가 나온다. 기기에서 동작 줄이기를 켜면 화면 흔들림과 장력 확대, 진동을 끈다. 진동은 브라우저의 진동 기능을 사용할 수 있을 때만 요청한다.
+
+sunlight.js는 고정 물체의 그림자를 맵 전환 시 계산해 재사용하고 두 겹의 나뭇잎 그늘을 천천히 움직인다. 우사기 그림자는 몸과 귀 위치를 따르는 부드러운 평면으로 근사한다. impact.js는 흙과 잎, 광선을 묶어서 그린다. 고화질에서도 렌더링 속도에 따라 내부 해상도를 조절한다. 화면의 화질 메뉴와 조작법은 종전과 같다.

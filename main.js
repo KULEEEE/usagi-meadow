@@ -1,3 +1,5 @@
+import {harvestFX} from './impact.js'
+import {sunlight} from './sunlight.js'
 import {park} from './tapgol.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -6,20 +8,19 @@ import {meadow} from './landscape.js'
 import stride from './stride.json'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),panel=document.querySelector('aside'),V=T.Vector3,pi=Math.PI,{sin,cos,random:R}=Math,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,u)=>a+(b-a)*u
 const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2',{antialias:true}),antialias:true}),scene=new T.Scene,cam=new T.PerspectiveCamera(42,1,.03,60)
-let level=1,automatic=true,bench=[]
-function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[.92,1.2,2.2][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+let level=1,automatic=true,bench=[],highDpr=1.35
+function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[.85,1.09,highDpr][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 onresize=size;size()
 scene.background=new T.Color(0x8cdafa);scene.fog=new T.Fog(0xfffbe4,6,21)
 function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 const group=(p,...a)=>put(p,new T.Group,...a),sphere=new T.SphereGeometry(1,14,10),cube=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,9)
 function mesh(p,g,c,x,y,z,a=1,b=1,d=1){let o=put(p,new T.Mesh(g,new T.MeshLambertMaterial({color:c})),x,y,z);o.scale.set(a,b,d);return o}
 const oval=(p,...a)=>mesh(p,sphere,...a)
-put(scene,new T.HemisphereLight(0xfff7fb,0xffddcd,1.82))
-put(scene,new T.DirectionalLight(0xffeed0,1.78),-5,6,3)
-put(scene,new T.DirectionalLight(0xfff7cf,1.28),3,4,-5)
 const lawn=group(scene),seoul=group(scene),field=meadow(lawn),city=park(seoul)
+const lighting=sunlight(scene,renderer,lawn,seoul)
 let urban=new URLSearchParams(location.search).get('map')!=='meadow',direction=1,route=[]
 function showMap(){
+ lighting.change(urban);highDpr=urban?1.25:1.39;bench=[];if(level===2)size()
  lawn.visible=!urban;seoul.visible=urban
  let area=urban?seoul:lawn;scene.fog=area.fog;scene.background=area.background
  $('map').textContent=urban?'탑골공원 → 초원':'초원 → 탑골공원'
@@ -62,7 +63,10 @@ $('sound').onclick=()=>{wake();muted=!muted;if(muted)silence();if(master)master.
 const hero=group(scene),body=group(hero),root=group(scene),sprout=group(root),leaves=group(sprout)
 function shadow(p,r){let m=mesh(p,new T.PlaneGeometry(3*r,2.4*r),0x305631,0,.008,0);m.rotation.x=-pi/2;m.material=new T.MeshBasicMaterial({color:0x35522f,map:field.soft,depthWrite:false,transparent:true,opacity:.56});return m}
 const shade=shadow(hero,.31);shadow(root,.22)
-let cast=shadow(scene,.38);cast.material.opacity=.34
+let cast=shadow(scene,.325);cast.material.opacity=.56
+const earShadows=[shadow(scene,.087),shadow(scene,.087)],weedShadow=shadow(scene,.134)
+for(let o of [...earShadows,weedShadow]){o.rotation.order='YXZ';o.rotation.y=-1.04;o.scale.y=1.95;o.material.opacity=.46}
+shade.material.opacity=.66
 let glint=mesh(root,new T.TorusGeometry(.194,.006,5,42),0xfff388,0,.038,0)
 glint.rotation.x=-Math.PI/2;glint.material=new T.MeshBasicMaterial({color:0xfff5a6})
 for(let i=0;i<7;i++)oval(root,i%2?0x925038:0xba7848,sin(i*2.4)*.133,.032,cos(i*2.4)*.106,.018,.017,.019)
@@ -83,7 +87,25 @@ for(let j=-2;j<=2;j++){
  let l=mesh(leaves,blade,[0x14ae8c,0x22c568,0x8ff942,0x27cb76,0x0d9874][j+2],sin(a)*.145,cos(a)*.15,j%2*.045,.055,.174,.034);l.rotation.z=-a;l.material.vertexColors=true
  oval(l,0xeaff92,0,-.10,.97,.069,.77,.078)
 }
-let dust=Array.from({length:32},(_,i)=>{let m=mesh(scene,new T.IcosahedronGeometry(.024),i%3?0xb67442:0xffdf82,0,0,0);m.visible=false;return m})
+const fx=harvestFX(scene)
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+let perfect=false,overThreshold=false
+const delay=.065
+function crunch(){
+ if(!master||muted)return
+ const buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*.115),ac.sampleRate),data=buf.getChannelData(0)
+ let v=0
+ for(let i=0;i<data.length;i++){
+  const f=i/data.length
+  v=.58*v+.42*(R()*2-1)
+  data[i]=v*(1-f)**3*.59
+ }
+ let src=ac.createBufferSource();src.buffer=buf;src.connect(master);src.start();log('crack')
+}
+function impact(){
+ note('pop',219,1370,.102,.43);note('earth',162,43,.19,.32);crunch()
+ if(perfect)note('snap',1600,880,.122,.12)
+}
 let mode='loading',paused=false,age=0,t=0,force=0,zoom=0,travel=0,dest=new V(),drag=null,model,rig=[],grip=new V(),yaw=0,from=0,lastStep=0,prev=0,over=0
 const hint=s=>$('tip').textContent=s
 function state(m,s){mode=m;age=0;hint(s);$('bar').hidden=m!=='pull';log(m)}
@@ -102,7 +124,7 @@ function grow(first=false){
 }
 $('map').onclick=()=>{if(!model||paused)return;urban=!urban;direction=1;showMap();reset();wake()}
 $('view').onclick=()=>{if(!model||paused||mode==='win')return;direction*=-1;showMap();drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
-function reset(){route=[];running=false;lastRun=-10;travel=lastStep=0;silence();for(let p of dust)p.visible=false;hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);grow(true);panel.hidden=true;paused=false}
+function reset(){route=[];running=false;lastRun=-10;travel=lastStep=0;silence();fx.clear();hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);grow(true);panel.hidden=true;paused=false}
 function pause(){if(!model||paused)return;paused=true;panel.hidden=false;drag=null;if(mode==='pull')ready();if(ac)ac.suspend()}
 $('pause').onclick=pause;$('resume').onclick=()=>{wake();paused=false;panel.hidden=true};$('reset').onclick=()=>{wake();reset()}
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
@@ -129,7 +151,7 @@ canvas.onpointerdown=e=>{
  const [x,y]=target(),hit=Math.hypot(x-e.clientX,y-e.clientY)<Math.max(53,innerHeight*(mode==='ready'?.138:.081))
  drag={id:e.pointerId,y:e.clientY}
  if(!hit&&mode==='free'&&Math.hypot(e.clientX-parseFloat($('pin').style.left),e.clientY-parseFloat($('pin').style.top)+12)<38){approach();return}
- if(hit&&mode==='ready'){over=0;state('pull','위로 당겨요!');say(2);note('grip',340,160,.12,.16)}
+ if(hit&&mode==='ready'){over=0;overThreshold=false;state('pull','위로 당겨요!');say(2);note('grip',340,160,.12,.16)}
  else if(hit){approach();note('select',460,890,.13,.18)}
  else{ground(e);state('free','화살표의 풀을 톡!');note('move',320,530,.08,.13)}
 }
@@ -139,18 +161,20 @@ canvas.onpointermove=e=>{
  if(mode!=='pull')return
  const old=force;force=clamp((drag.y-e.clientY)/clamp(innerHeight*.1,64,96),0,1.2)
  if(old<=1.1&&force>1.1)over=t
- if(Math.floor(force*8)>Math.floor(old*8))note('pull',230+force*400,380+force*500,.09,.07)
+ if(Math.floor(force*8)>Math.floor(old*8))note('pull',166+force*412,224+force*735,.065,.055+.052*force)
+ if(force>=.8&&!overThreshold){overThreshold=true;note('taut',690,1160,.066,.1)}
 }
 canvas.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
  if(mode==='pull'){
  canvas.onpointermove(e)
  if(force>=.6){
- let perfect=force>=.8&&(force<=1.1||t-over<=.12)
+ perfect=force>=.8&&(force<=1.1||t-over<=.12)
  state('win',perfect?'쏙! 뿌리까지 한 번에!':'뽑았다!')
  silence()
- note('pop',175,1200,.14,.45);note('earth',140,44,.25,.24)
- for(let p of dust){p.position.copy(root.position);p.v=new V(R()*2-1,.62+R()*1.6,R()*2-1);p.visible=true}
+ fx.burst(root.position,perfect,level)
+ // Request the pulse in the gesture handler while user activation is live.
+ if(!reduce.matches&&navigator.vibrate)navigator.vibrate([0,65,perfect?21:13])
  }else{ready();say(11);hint('조금 더 위로 당겨 봐!')}
  }
  drag=null
@@ -180,13 +204,16 @@ function frame(now){
  hero.rotation.y+=Math.atan2(sin(yaw-hero.rotation.y),cos(yaw-hero.rotation.y))*(1-Math.exp(-dt*19))
  let win=mode==='win',pull=mode==='pull',close=pull||mode==='ready'||win
  if(win){
- if(past<.31&&age>=.31)note('land',130,34,.21,.37)
+ if(past<delay&&age>=delay)impact()
+ if(past<.4&&age>=.4)note('land',130,34,.21,.37)
  if(past<1.39&&age>=1.39){say(1);hint('야하!')}
  if(age>3.5){grow();win=false;force=0}
  }
  zoom=mix(zoom,+close,1-Math.exp(-dt*7))
- let fall=win?smooth(age/.33)*smooth((1.39-age)/.45):0,proud=win?clamp((age-1.24)*4)*clamp((3.15-age)*4):0
- expression=win?smooth(age/.18)*smooth((1.4-age)/.29):0
+ let release=win?age-delay:-1,hold=pull||win&&release<0
+ const kick=win&&release>=0?Math.sin(Math.PI*clamp(release/.215)):0
+ let fall=win?smooth(release/.335)*smooth((1.39-age)/.45):0,proud=win?clamp((age-1.24)*4)*clamp((3.15-age)*4):0
+ expression=win?smooth(release/.18)*smooth((1.4-age)/.29):0
  pout.visible=expression>.55
  for(let o of [smile,tongue]){
   o.visible=expression<.99
@@ -194,15 +221,18 @@ function frame(now){
   o.position.y=.32*expression
   o.position.z=-.065*expression
  }
- let effort=pull?force:0,grab=pull||win,gripY=.119+effort*.129
+ const stretch=hold?force*(1.39-.43*force):0
+ const effort=hold?force:0,grab=pull||win,load=effort**2
+ const tremor=reduce.matches?0:load*sin(t*54)
+ const gripY=.119+stretch*.126+tremor*.004
  let cycle=travel%1*10,k=stride[22+Math.floor(cycle)].map((a,j)=>mix(a,stride[23+Math.floor(cycle)][j],cycle%1))
- body.position.y=-.005+(moving?.063*Math.abs(k[0]):.005*sin(t*4))+fall*.246+proud*.022
- body.rotation.x=-fall*1.49+(pull?.31-effort*.39:0)
+ body.position.y=-.005-.024*load+.083*kick+(moving?.063*Math.abs(k[0]):.005*sin(t*4))+fall*.246+proud*.022
+ body.rotation.x=-fall*1.49+(hold?.31-stretch*.29-load*.19+.014*tremor:0)-kick*.19
  shade.position.z=-.58*fall;shade.scale.y=1+fall*.85
- body.position.z=-fall*.15
+ body.position.z=-fall*.15-.068*load-.067*kick
  body.rotation.z=proud*.025*sin(t*10)
  for(let {s,paw,foot,ear,eye,arm,white,rim,pupil,shine} of rig){
- ear.rotation.y=s*.06*sin(t*3.5)+s*effort*.11;ear.rotation.x=(moving?k[2]*.6:sin(5*t+s)*.115+.08*sin(t*2.6+s))-effort*.22+fall*.48+proud*sin(t*14)*.22
+ ear.rotation.y=s*.06*sin(t*3.5)+s*effort*.11;ear.rotation.x=(moving?k[2]*.6:sin(5*t+s)*.115+.08*sin(t*2.6+s))-load*.38+.033*tremor+fall*.48+.36*kick+proud*sin(t*14)*.22
  ear.rotation.z=-s*(.065+.055*sin(4*t)+effort*.12)
  foot.rotation.x=moving?k[s===1?1:0]:-fall*.57
  eye.scale.x=.99-.29*expression
@@ -215,51 +245,66 @@ function frame(now){
  eye.rotation.z=effort>.22?s*.32:0
  const hand=grab?new V(s*(.041+.13*fall)+proud*.382,win?.3-.08*fall+.118*proud:gripY,win?.335-.1*proud:.32):new V(.208*s,.224+.015*cos(t*4),.07+(moving?s*k[3]*.14:0))
  if(win&&s<0)hand.x=-.045-.13*fall-proud*.162
- if(pull)hand.copy(body.worldToLocal(root.position.clone().add(new V(direction*s*.042,gripY,.012*direction))))
+ if(hold)hand.copy(body.worldToLocal(root.position.clone().add(new V(direction*s*.042,gripY,.012*direction))))
+ if(!hold){hand.y+=kick*.04;hand.x+=s*kick*.089}
  paw.position.copy(hand)
  let sh=new V(.126*s,.233,.04),dir=hand.clone().sub(sh)
  arm.position.lerpVectors(sh,hand,.5);arm.scale.y=dir.length()*.54;arm.quaternion.setFromUnitVectors(new V(0,1,0),dir.normalize())
  }
- if(win){
+ if(win&&!hold){
  let p=rig[1].paw.getWorldPosition(new V())
  sprout.position.copy(p.sub(root.position));sprout.rotation.z=-proud*.24*direction
  }else{
- sprout.position.set(0,.054+.132*effort,0);sprout.rotation.z=sin(t*3)*.064
+ sprout.position.set(0,.054+.132*stretch+.004*tremor,0);sprout.rotation.z=sin(t*3)*.064+.03*tremor
  }
- leaves.scale.set(.67-proud*.325-fall*.22,.63+effort*.062,.68);leaves.rotation.x=effort*.66+fall*1.1
- for(let p of dust)if(p.visible){p.position.addScaledVector(p.v,dt);p.v.y-=5*dt;p.visible=p.position.y>0}
+ leaves.scale.set(.67-proud*.325-fall*.22-kick*.195,.63+effort*.14,.68);leaves.rotation.x=effort*.66+fall*1.1+kick*.49
+ fx.draw(release,direction)
  let focus=hero.position.clone()
  if(!close)focus.addScaledVector(root.position.clone().sub(focus).clampLength(0,.88),.5)
  let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(urban?1.04:1.12,1.14,zoom)*aspect,back=mix(urban?3.52:2.66,1.85,zoom)*aspect
- const overhead=win?smooth(age/.43)*smooth((1.48-age)/.56):0
+ const overhead=win?smooth(release/.51)*smooth((1.48-age)/.56):0
  const baseY=urban?mix(.885,.45,zoom):.45
  const pitch=mix(Math.atan2(height-baseY,back),1.42,overhead)
- const radius=mix(Math.hypot(height-baseY,back),1.93*aspect,overhead)
+ const radius=mix(Math.hypot(height-baseY,back),1.93*aspect,overhead)*(reduce.matches?1:1-.042*load+.04*kick)
+ const shake=reduce.matches||release<0?0:Math.exp(-13*release)*.016
  const aimY=mix(baseY,.29,overhead),aimZ=focus.z+direction*mix(.025,-.54,overhead)
  cam.position.set(focus.x+direction*(proud*.2-zoom*.33*(1-overhead)),aimY+radius*sin(pitch),aimZ+direction*radius*cos(pitch))
  cam.lookAt(focus.x+direction*proud*.095,aimY,aimZ)
+ cam.position.x+=shake*sin(86*release)
+ cam.position.y+=shake*cos(75*release)
  cam.updateMatrixWorld()
  let [x,y]=target()
  $('pin').hidden=close
  $('pin').style.left=clamp(x,23,innerWidth-23)+'px';$('pin').style.top=clamp(y-innerHeight*.08+sin(t*5)*5,110,innerHeight-96)+'px'
- if(pull){$('bar').value=force*100;hint(force>=.8&&force<=1.1?'지금 놓기!':force>=.6?'손을 떼면 쏙!':'위로 쭉 당겨요 ↑')}
+ if(pull){$('bar').value=force*100;hint(force>=.8&&force<=1.1?'지금 놓기!':force>=.6?'손을 떼면 쏙!':'조금 더 쭉 ↑')}
  for(let i=0;i<55;i++){
   speck.position.set(sin(i*11+t*.15)*4,.25+.9*(1+sin(i*3+t*.54)),4*cos(i*9+t*.09))
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
  }
  motes.instanceMatrix.needsUpdate=true
- if(urban)city.update(cam,t,hero.position);else field.update(cam,t)
- glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5))
- cast.position.set(hero.position.x+.152,.009,hero.position.z-.12-.56*fall)
- if(automatic&&raw<.2&&raw>0){
+ if(urban)city.update(cam,t,hero.position);else field.update(cam,t,renderer.shadowMap.needsUpdate)
+ glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5)-.16*effort);glint.material.color.setHex(force>=.8&&pull?0xffca2e:0xfff5a6)
+ const shadowHeight=body.position.y+.43*(1-fall)
+ cast.position.set(hero.position.x+.86*shadowHeight,.012,hero.position.z-.48*shadowHeight-.58*fall*direction)
+ earShadows.forEach((o,i)=>{
+  o.position.set(cast.position.x+.32+.1*i,.011,cast.position.z-.25+.145*i)
+  o.scale.x=.81+.1*sin(t*4+i);o.visible=fall<.25
+ })
+ weedShadow.visible=!win
+ weedShadow.position.set(root.position.x+.126+.1*effort,.011,root.position.z-.079-.05*effort)
+ if((automatic||level===2)&&raw<.2&&raw>0){
   bench.push(raw)
-  if(bench.length===40){
-   let fps=40/bench.reduce((a,b)=>a+b)
-   if(fps<34&&level>0)quality(level-1)
-   else if(fps>53&&level<(urban?1:2))quality(level+1)
+  if(bench.length===32){
+   let fps=32/bench.reduce((a,b)=>a+b)
+   if(level===2){
+    const next=clamp(highDpr*(fps<30?.88:fps>51?1.08:1),1.04,1.8)
+    if(next!==highDpr){highDpr=next;size()}
+   }else if(fps<34&&level>0)quality(level-1)
+   else if(fps>55&&level<1)quality(level+1)
    bench=[]
   }
  }
+ lighting.tick(t)
  renderer.render(scene,cam)
  if(analyser){let buf=new Float32Array(256);analyser.getFloatTimeDomainData(buf);let max=buf.reduce((a,v)=>Math.max(a,Math.abs(v)),0);peaks[mode]=Math.max(peaks[mode]||0,max)}
 }
@@ -276,7 +321,7 @@ new GLTFLoader().load('usagi.glb?v=3',g=>{
    m.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float velvet=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
-      outgoingLight+=vec3(.32,.19,.09)*velvet;
+      outgoingLight+=vec3(.085,.052,.035)+vec3(.49,.29,.12)*velvet+vec3(.056,.034,.025)*max(0.,-normal.y);
       #include <opaque_fragment>`)
    }
  }
@@ -301,5 +346,5 @@ new GLTFLoader().load('usagi.glb?v=3',g=>{
  rig.push({s,paw,eye,white,rim,pupil:node('Eye'),shine:[node('Catchlight'),node('Spark')],ear:node('Ear pivot'),foot:node('Foot pivot'),arm:oval(body,0xffe5ac,0,0,0,.038,.1,.038)})
  }
  const loadMs=Math.round(performance.now());reset();clearTimeout(timeout);requestAnimationFrame(frame)
- window.inspectMeadow=()=>({urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
+ window.inspectMeadow=()=>({dpr:renderer.getPixelRatio(),urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
 },undefined,fail)
