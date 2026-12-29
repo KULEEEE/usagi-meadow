@@ -1,53 +1,25 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {meadow} from './landscape.js'
 import stride from './stride.json'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),panel=document.querySelector('aside'),V=T.Vector3,pi=Math.PI,{sin,cos,random:R}=Math,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,u)=>a+(b-a)*u
 const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2',{antialias:true}),antialias:true}),scene=new T.Scene,cam=new T.PerspectiveCamera(42,1,.03,60)
-function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+let level=1,automatic=true,bench=[]
+function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[1,1.25,2.2][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 onresize=size;size()
 scene.background=new T.Color(0x8cdafa);scene.fog=new T.Fog(0xfffbe4,6,21)
 function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 const group=(p,...a)=>put(p,new T.Group,...a),sphere=new T.SphereGeometry(1,14,10),cube=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,9)
 function mesh(p,g,c,x,y,z,a=1,b=1,d=1){let o=put(p,new T.Mesh(g,new T.MeshLambertMaterial({color:c})),x,y,z);o.scale.set(a,b,d);return o}
 const oval=(p,...a)=>mesh(p,sphere,...a)
-put(scene,new T.HemisphereLight(0xfffaff,0xffe2cf,1.84))
-put(scene,new T.DirectionalLight(0xfff6d7,1.65),-4,7,4)
-const field=group(scene),grass=0xa6d967
-mesh(field,rod,grass,0,-.12,0,15,.24,15)
-for(let i=-6;i<=6;i++){
- oval(field,i%2?0x70c890:0x7bcbb1,i*2,0,-9-R()*3,3,1+R()*2,3)
- oval(field,0xffffff,i*2,3+R()*2,-11,1.8,.5,.8)
-}
-for(let i=0;i<54;i++){
- let u=i*pi/27,x=5.6*sin(u),z=5.6*cos(u)
- mesh(field,cube,0xe9a465,x,.32,z,.12,.68,.11).rotation.y=u
- for(let y of [.2,.46])mesh(field,cube,0xffc987,x,y,z,.75,.09,.08).rotation.y=u
- if(i%4===1){
- let p=group(field,x*1.22,0,z*1.22)
- mesh(p,rod,0xb8784a,0,.8,0,.18,1.6,.18)
- for(let j=0;j<3;j++)oval(p,j%2?0x62ba69:0x83ce60,cos(j*2)*.54,1.6+R(),sin(j*2)*.52,.85,1,.85)
- }
- oval(field,i%2?0x82c447:0x69b65b,x*1.09,.12,z*1.09,.65,R()*.36+.15,.62)
-}
-const small=new T.SphereGeometry(1,6,4)
-for(let i=0;i<340;i++){
- let x=R()*10-5,z=R()*10-5
- mesh(field,small,i%2?0xbce672:0x94cf5a,x,.005,z,.1+R()*.24,.001,.12)
- if(i%2)for(let j=-1;j<=1;j++)mesh(field,small,0x86c045,x+j*.029,.032,z,.016,.056,.012).rotation.z=-j*.51
- if(i%6===0){
- for(let j=0;j<5;j++)mesh(field,small,i%3===0&&i%12?0xffaca7:0xfffee5,x+cos(j*1.257)*.046,.066,z+sin(j*1.257)*.046,.036,.032,.036)
- mesh(field,small,0xffbe24,x,.093,z,.032,.025,.032)
- }
-}
-// Batch the static landscape by geometry.
-field.updateMatrixWorld()
-for(let g of [small,sphere,rod,cube]){
- let list=[];field.traverse(o=>{if(o.geometry===g)list.push(o)})
- let batch=put(scene,new T.InstancedMesh(g===sphere?new T.SphereGeometry(1,10,7):g,new T.MeshLambertMaterial(),list.length))
- list.forEach((o,i)=>{batch.setMatrixAt(i,o.matrixWorld);batch.setColorAt(i,o.material.color);o.material.dispose()})
-}
-scene.remove(field)
+put(scene,new T.HemisphereLight(0xfff7fb,0xffddcd,1.82))
+put(scene,new T.DirectionalLight(0xffeed0,1.78),-5,6,3)
+put(scene,new T.DirectionalLight(0xfff7cf,1.28),3,4,-5)
+const field=meadow(scene),small=new T.SphereGeometry(1,6,4)
+function quality(l){level=l;field.quality(l);size();bench=[]}
+quality(navigator.deviceMemory<=3?0:1)
+$('quality').onclick=()=>{let i=($('quality').selectedIndex||0)+1;i%=4;$('quality').selectedIndex=i;automatic=!i;quality(i?i-1:1);$('quality').textContent='화질 · '+['자동','절전','균형','고화질'][i]}
 const motes=put(scene,new T.InstancedMesh(small,new T.MeshBasicMaterial({color:0xfffec5}),55)),speck=new T.Object3D()
 let running=false,pending=0,lastRun=-10,ac,analyser,master,voice,muted=false,clips={},files={},events=[]
 for(let i of [8,1,2,5,11])files[i]=fetch(i+'.wav').then(r=>r.arrayBuffer()).catch(()=>null)
@@ -78,15 +50,28 @@ function say(i){
 }
 $('sound').onclick=()=>{wake();muted=!muted;if(muted)silence();if(master)master.gain.value=muted?0:.74;$('sound').textContent=muted?'×':'♪';note('on',600,920,.12,.2)}
 const hero=group(scene),body=group(hero),root=group(scene),sprout=group(root),leaves=group(sprout)
-function shadow(p,r){let m=mesh(p,new T.CircleGeometry(r,32),0x567a27,0,.008,0);m.rotation.x=-pi/2;m.material.transparent=true;m.material.opacity=.29;return m}
+function shadow(p,r){let m=mesh(p,new T.PlaneGeometry(3*r,2.4*r),0x305631,0,.008,0);m.rotation.x=-pi/2;m.material=new T.MeshBasicMaterial({color:0x35522f,map:field.soft,depthWrite:false,transparent:true,opacity:.56});return m}
 const shade=shadow(hero,.31);shadow(root,.22)
+let cast=shadow(scene,.38);cast.material.opacity=.34
+let glint=mesh(root,new T.TorusGeometry(.194,.006,5,42),0xfff388,0,.038,0)
+glint.rotation.x=-Math.PI/2;glint.material=new T.MeshBasicMaterial({color:0xfff5a6})
+for(let i=0;i<7;i++)oval(root,i%2?0x925038:0xba7848,sin(i*2.4)*.133,.032,cos(i*2.4)*.106,.018,.017,.019)
 oval(root,0xad723e,0,.012,0,.165,.054,.135)
 mesh(sprout,rod,0xedab5f,0,-.11,0,.028,.24,.028)
 for(let i=-1;i<=1;i++)oval(sprout,0xf4c17e,.03*i,-.136,0,.015,.093,.014).rotation.z=i*.37
+const blade=sphere.clone(),attr=blade.attributes.position,colors=[]
+for(let i=0;i<attr.count;i++){
+ const y=attr.getY(i),x=attr.getX(i)
+ attr.setX(i,x*(1-.33*y*y+.16*y))
+ attr.setZ(i,attr.getZ(i)+.32*y*y)
+ colors.push(.55+.43*y,.72+.26*y,.72-.22*y)
+}
+blade.computeVertexNormals()
+blade.setAttribute('color',new T.Float32BufferAttribute(colors,3))
 for(let j=-2;j<=2;j++){
  let a=j*.54
- let l=oval(leaves,[0x088b5d,0x0da663,0x16c677,0x079b56,0x14834b][j+2],sin(a)*.145,cos(a)*.15,j%2*.045,.055,.174,.034);l.rotation.z=-a
- oval(l,0xc6f85b,0,-.14,.95,.09,.74,.09)
+ let l=mesh(leaves,blade,[0x14ae8c,0x22c568,0x8ff942,0x27cb76,0x0d9874][j+2],sin(a)*.145,cos(a)*.15,j%2*.045,.055,.174,.034);l.rotation.z=-a;l.material.vertexColors=true
+ oval(l,0xeaff92,0,-.10,.97,.069,.77,.078)
 }
 let dust=Array.from({length:32},(_,i)=>{let m=mesh(scene,new T.IcosahedronGeometry(.024),i%3?0xb67442:0xffdf82,0,0,0);m.visible=false;return m})
 let mode='loading',paused=false,age=0,t=0,force=0,zoom=0,travel=0,dest=new V(),drag=null,model,rig=[],grip=new V(),yaw=0,from=0,lastStep=0,prev=0,over=0
@@ -177,24 +162,24 @@ function frame(now){
  }
  let effort=pull?force:0,grab=pull||win,gripY=.119+effort*.129
  let cycle=travel%1*10,k=stride[22+Math.floor(cycle)].map((a,j)=>mix(a,stride[23+Math.floor(cycle)][j],cycle%1))
- body.position.y=.005+(moving?.063*Math.abs(k[0]):.005*sin(t*4))+fall*.246+proud*.045
+ body.position.y=-.005+(moving?.063*Math.abs(k[0]):.005*sin(t*4))+fall*.246+proud*.022
  body.rotation.x=-fall*1.49+(pull?.31-effort*.39:0)
  shade.position.z=-.58*fall;shade.scale.y=1+fall*.85
  body.position.z=-fall*.15
- body.rotation.z=proud*.1*sin(t*10)
+ body.rotation.z=proud*.025*sin(t*10)
  for(let {s,paw,foot,ear,eye,arm,white,rim,pupil,shine} of rig){
- ear.rotation.x=(moving?k[2]*.6:sin(5*t+s)*.09)-effort*.22+fall*.48+proud*sin(t*14)*.22
+ ear.rotation.y=s*.06*sin(t*3.5)+s*effort*.11;ear.rotation.x=(moving?k[2]*.6:sin(5*t+s)*.115+.08*sin(t*2.6+s))-effort*.22+fall*.48+proud*sin(t*14)*.22
  ear.rotation.z=-s*(.065+.055*sin(4*t)+effort*.12)
  foot.rotation.x=moving?k[s===1?1:0]:-fall*.57
- eye.scale.x=.89-.29*expression
- eye.scale.y=effort>.22?.12:!win&&t%3.4<.11?.06:.94-.34*expression
+ eye.scale.x=.99-.29*expression
+ eye.scale.y=effort>.22?.12:!win&&t%3.4<.11?.06:.985-.34*expression
  pupil.visible=expression<.55
  rim.visible=!pupil.visible
  white.visible=rim.visible
  white.scale.set(.051*expression,.051*expression,.014)
  for(let o of shine)o.visible=expression<.55
  eye.rotation.z=effort>.22?s*.32:0
- const hand=grab?new V(s*(.041+.13*fall)+proud*.214,win?.3-.08*fall+.205*proud:gripY,win?.335:.32):new V(.208*s,.224+.015*cos(t*4),.07+(moving?s*k[3]*.14:0))
+ const hand=grab?new V(s*(.041+.13*fall)+proud*.382,win?.3-.08*fall+.118*proud:gripY,win?.335-.1*proud:.32):new V(.208*s,.224+.015*cos(t*4),.07+(moving?s*k[3]*.14:0))
  if(win&&s<0)hand.x=-.045-.13*fall-proud*.162
  if(pull)hand.copy(body.worldToLocal(root.position.clone().add(new V(s*.042,gripY,.012))))
  paw.position.copy(hand)
@@ -203,21 +188,21 @@ function frame(now){
  }
  if(win){
  let p=rig[1].paw.getWorldPosition(new V())
- sprout.position.copy(p.sub(root.position));sprout.rotation.z=proud*.13
+ sprout.position.copy(p.sub(root.position));sprout.rotation.z=-proud*.24
  }else{
  sprout.position.set(0,.054+.132*effort,0);sprout.rotation.z=sin(t*3)*.064
  }
- leaves.scale.set(.67-proud*.18-fall*.22,.63+effort*.062,.68);leaves.rotation.x=effort*.66+fall*1.1
+ leaves.scale.set(.67-proud*.325-fall*.22,.63+effort*.062,.68);leaves.rotation.x=effort*.66+fall*1.1
  for(let p of dust)if(p.visible){p.position.addScaledVector(p.v,dt);p.v.y-=5*dt;p.visible=p.position.y>0}
  let focus=hero.position.clone()
  if(!close)focus.addScaledVector(root.position.clone().sub(focus).clampLength(0,.88),.5)
- let aspect=Math.max(1,.57/cam.aspect)+proud*.08,height=mix(1.39,1.14,zoom)*aspect,back=mix(2.66,1.85,zoom)*aspect
+ let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(1.12,1.14,zoom)*aspect,back=mix(2.66,1.85,zoom)*aspect
  const overhead=win?smooth(age/.43)*smooth((1.48-age)/.56):0
  const pitch=mix(Math.atan2(height-.45,back),1.42,overhead)
  const radius=mix(Math.hypot(height-.45,back),1.93*aspect,overhead)
  const aimY=mix(.45,.29,overhead),aimZ=focus.z+mix(.025,-.54,overhead)
- cam.position.set(focus.x-zoom*.33*(1-overhead),aimY+radius*sin(pitch),aimZ+radius*cos(pitch))
- cam.lookAt(focus.x+proud*.112,aimY,aimZ)
+ cam.position.set(focus.x+proud*.2-zoom*.33*(1-overhead),aimY+radius*sin(pitch),aimZ+radius*cos(pitch))
+ cam.lookAt(focus.x+proud*.095,aimY,aimZ)
  cam.updateMatrixWorld()
  let [x,y]=target()
  $('pin').hidden=close
@@ -228,22 +213,39 @@ function frame(now){
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
  }
  motes.instanceMatrix.needsUpdate=true
+ field.update(cam,t)
+ glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5))
+ cast.position.set(hero.position.x+.152,.009,hero.position.z-.12-.56*fall)
+ if(automatic&&raw<.2&&raw>0){
+  bench.push(raw)
+  if(bench.length===40){
+   let fps=40/bench.reduce((a,b)=>a+b)
+   if(fps<33&&level>0)quality(level-1)
+   else if(fps>53&&level<2)quality(level+1)
+   bench=[]
+  }
+ }
  renderer.render(scene,cam)
  if(analyser){let buf=new Float32Array(256);analyser.getFloatTimeDomainData(buf);let max=buf.reduce((a,v)=>Math.max(a,Math.abs(v)),0);peaks[mode]=Math.max(peaks[mode]||0,max)}
 }
-new GLTFLoader().load('usagi.glb?v=2',g=>{
+new GLTFLoader().load('usagi.glb?v=3',g=>{
  model=g.scene;body.add(model);model.scale.setScalar(.358)
  let nodes={};model.traverse(o=>{nodes[o.userData.name||o.name]=o;if(o.isMesh){o.material.side=T.FrontSide}})
  const head=nodes.Nod,ink=head.children.filter(o=>o.isMesh&&o.material.name.startsWith('Cocoa'))
- // Bake soft pink cheek gradients into the original vertex colours.
- const face=nodes.Marshmallow.geometry.attributes
- for(let i=0;i<face.position.count;i++){
-  let x=Math.abs(face.position.getX(i)),y=face.position.getY(i),z=face.position.getZ(i)
-  let pink=z>0?Math.exp(-((x-.45)**2/.028+(y-1.14)**2/.013)):0
-  face.color.setXYZ(i,1,.825-.5*pink,.46-.125*pink)
+ model.traverse(o=>{
+ if(!o.isMesh)return
+ let m=o.material
+ if(m.name.startsWith('Glass'))m.emissive.setHex(0x16091a)
+ if(m.name.startsWith('Milk'))m.emissive.setHex(0xffffff)
+ if(m.name.startsWith('Powder')||m.name.startsWith('Vanilla')){
+   m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float velvet=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+      outgoingLight+=vec3(.32,.19,.09)*velvet;
+      #include <opaque_fragment>`)
+   }
  }
- nodes.Belly.material.color.setHex(0xffe5ac)
- nodes.Belly.material.roughness=.78
+ })
  pout=mesh(head,new T.TubeGeometry(new T.QuadraticBezierCurve3(new V(.01,.305,.705),new V(.069,.258,.678),new V(.01,.219,.665)),8,.012,6),0x28191e,0,0,0)
  smile=group(head);tongue=group(head)
  for(let o of [...ink,nodes.Tongue]){
@@ -263,6 +265,6 @@ new GLTFLoader().load('usagi.glb?v=2',g=>{
  white.material=new T.MeshBasicMaterial({color:0xfffcf2})
  rig.push({s,paw,eye,white,rim,pupil:node('Eye'),shine:[node('Catchlight'),node('Spark')],ear:node('Ear pivot'),foot:node('Foot pivot'),arm:oval(body,0xffe5ac,0,0,0,.038,.1,.038)})
  }
- reset();clearTimeout(timeout);requestAnimationFrame(frame)
- window.inspectMeadow=()=>({age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
+ const loadMs=Math.round(performance.now());reset();clearTimeout(timeout);requestAnimationFrame(frame)
+ window.inspectMeadow=()=>({level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
 },undefined,fail)
