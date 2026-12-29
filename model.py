@@ -1,0 +1,24 @@
+import bpy as b,sys,json,os
+s=b.context.scene
+if s.frame_end==204:
+ keys=[]
+ for f in range(1,205):
+  s.frame_set(f)
+  keys.append([round(s.objects[n].rotation_euler.x,4) for n in ('Foot pivot','Foot pivot.001','Ear pivot','Shoulder')])
+ print('feet',[round(v[0],2) for v in keys[::3]])
+ json.dump(keys,open('stride.json','w'))
+ sys.exit()
+s.frame_set(1)
+for m in b.data.materials:
+ m.use_nodes=False
+ if m.name=='Powder cheeks':m.diffuse_color=(1,1,1,1)
+b.ops.object.select_all(action='DESELECT')
+for o in list(s.objects):
+ if o.name=='Spin' or o.parent and o.parent.name!='Lemon baton' and not o.name.startswith(('Forearm','Lemon baton')):
+  o.animation_data_clear()
+  if o.type=='CURVE':o.data.bevel_resolution=1;o.data.resolution_u=3
+  if o.type=='MESH':
+   dec=o.modifiers.new('LOD','DECIMATE')
+   dec.ratio=.17 if o.name.startswith(('Marshmallow','Petal')) else .035 if o.name.startswith('Round') else .126
+  o.select_set(True)
+b.ops.export_scene.gltf(filepath=os.path.abspath('usagi.glb'),use_selection=True,export_apply=True,export_animations=False,export_vertex_color='ACTIVE',export_texcoords=False)
