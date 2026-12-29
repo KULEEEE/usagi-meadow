@@ -1,3 +1,4 @@
+import {park} from './tapgol.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -6,7 +7,7 @@ import stride from './stride.json'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),panel=document.querySelector('aside'),V=T.Vector3,pi=Math.PI,{sin,cos,random:R}=Math,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,u)=>a+(b-a)*u
 const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2',{antialias:true}),antialias:true}),scene=new T.Scene,cam=new T.PerspectiveCamera(42,1,.03,60)
 let level=1,automatic=true,bench=[]
-function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[1,1.25,2.2][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[.92,1.2,2.2][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 onresize=size;size()
 scene.background=new T.Color(0x8cdafa);scene.fog=new T.Fog(0xfffbe4,6,21)
 function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
@@ -16,8 +17,17 @@ const oval=(p,...a)=>mesh(p,sphere,...a)
 put(scene,new T.HemisphereLight(0xfff7fb,0xffddcd,1.82))
 put(scene,new T.DirectionalLight(0xffeed0,1.78),-5,6,3)
 put(scene,new T.DirectionalLight(0xfff7cf,1.28),3,4,-5)
-const field=meadow(scene),small=new T.SphereGeometry(1,6,4)
-function quality(l){level=l;field.quality(l);size();bench=[]}
+const lawn=group(scene),seoul=group(scene),field=meadow(lawn),city=park(seoul)
+let urban=new URLSearchParams(location.search).get('map')!=='meadow',direction=1,route=[]
+function showMap(){
+ lawn.visible=!urban;seoul.visible=urban
+ let area=urban?seoul:lawn;scene.fog=area.fog;scene.background=area.background
+ $('map').textContent=urban?'탑골공원 → 초원':'초원 → 탑골공원'
+ $('view').hidden=!urban;$('view').textContent=direction===1?'종로 쪽':'팔각정 쪽'
+}
+showMap()
+const small=new T.SphereGeometry(1,6,4)
+function quality(l){level=l;field.quality(l);city.quality(l);size();bench=[]}
 quality(navigator.deviceMemory<=3?0:1)
 $('quality').onclick=()=>{let i=($('quality').selectedIndex||0)+1;i%=4;$('quality').selectedIndex=i;automatic=!i;quality(i?i-1:1);$('quality').textContent='화질 · '+['자동','절전','균형','고화질'][i]}
 const motes=put(scene,new T.InstancedMesh(small,new T.MeshBasicMaterial({color:0xfffec5}),55)),speck=new T.Object3D()
@@ -79,15 +89,37 @@ const hint=s=>$('tip').textContent=s
 function state(m,s){mode=m;age=0;hint(s);$('bar').hidden=m!=='pull';log(m)}
 function grow(first=false){
  root.visible=true;root.position.copy(first?new V(.34,0,.48):hero.position.clone().add(new V(hero.position.x>0?-.69:.69,0,hero.position.z>0?-.46:.39)))
- root.position.z=clamp(root.position.z,-3.6,3.65)
+ if(urban){
+ for(let j=0;j<24;j++){
+ let angle=(j%12)*Math.PI/6+.52+(hero.position.x>0?1.4:0)
+ let v=hero.position.clone().add(new V(.74*Math.cos(angle),0,.74*Math.sin(angle)*direction))
+ if(first)v.set(.54,0,4+direction*.62)
+ let end=v.clone();end.z-=direction*.325
+ if((j>=12||v.z*direction>=hero.position.z*direction)&&city.inside(v)&&city.inside(end)&&city.clear(hero.position,end)){root.position.copy(v);break}
+ }
+ }else root.position.z=clamp(root.position.z,-3.6,3.65)
  state('free','땅을 눌러 이동 · 화살표의 풀을 톡!')
 }
-function reset(){running=false;lastRun=-10;travel=lastStep=0;silence();for(let p of dust)p.visible=false;hero.rotation.y=0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,-.2);dest.copy(hero.position);grow(true);panel.hidden=true;paused=false}
+$('map').onclick=()=>{if(!model||paused)return;urban=!urban;direction=1;showMap();reset();wake()}
+$('view').onclick=()=>{if(!model||paused||mode==='win')return;direction*=-1;showMap();drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
+function reset(){route=[];running=false;lastRun=-10;travel=lastStep=0;silence();for(let p of dust)p.visible=false;hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);grow(true);panel.hidden=true;paused=false}
 function pause(){if(!model||paused)return;paused=true;panel.hidden=false;drag=null;if(mode==='pull')ready();if(ac)ac.suspend()}
 $('pause').onclick=pause;$('resume').onclick=()=>{wake();paused=false;panel.hidden=true};$('reset').onclick=()=>{wake();reset()}
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 const ray=new T.Raycaster(),plane=new T.Plane(new V(0,1,0),0)
-function ground(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);let v=ray.ray.intersectPlane(plane,new V());if(v)dest.set(clamp(v.x,-3.45,3.45),0,clamp(v.z,-3.95,3.6))}
+function approach(){
+ let end=root.position.clone();end.z-=direction*.325
+ route=urban?city.path(hero.position,end):[end]
+ if(!route.length){hint('가까이 이동해 주세요');return}
+ dest.copy(route.shift());state('walk','우사기가 달려가요')
+}
+function ground(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);let v=ray.ray.intersectPlane(plane,new V());route=[]
+ if(urban){
+ if(!v){dest.copy(hero.position);return}
+ v.x=clamp(v.x,-5.8,5.8);v.z=clamp(v.z,-6.45,6.45)
+ let delta=v.clone().sub(hero.position);dest.copy(hero.position)
+ for(let i=1;i<=40;i++){let next=hero.position.clone().addScaledVector(delta,i/40);if(!city.clear(hero.position,next))break;dest.copy(next)}
+ }else if(v)dest.set(clamp(v.x,-3.45,3.45),0,clamp(v.z,-3.95,3.6))}
 function project(v){let p=v.clone().project(cam);return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]}
 function ready(){if(pending!==8&&voice?.buffer!==clips[8])silence();force=0;state('ready','잎을 잡고 위로 쭉 ↑ 펼쳐지면 놓기')}
 function target(){return project(root.position.clone().add(new V(0,.18,0)))}
@@ -96,9 +128,9 @@ canvas.onpointerdown=e=>{
  wake();canvas.setPointerCapture(e.pointerId)
  const [x,y]=target(),hit=Math.hypot(x-e.clientX,y-e.clientY)<Math.max(53,innerHeight*(mode==='ready'?.138:.081))
  drag={id:e.pointerId,y:e.clientY}
- if(!hit&&mode==='free'&&Math.hypot(e.clientX-parseFloat($('pin').style.left),e.clientY-parseFloat($('pin').style.top)+12)<38){dest.copy(root.position);dest.z-=.325;state('walk','우사기가 달려가요');return}
+ if(!hit&&mode==='free'&&Math.hypot(e.clientX-parseFloat($('pin').style.left),e.clientY-parseFloat($('pin').style.top)+12)<38){approach();return}
  if(hit&&mode==='ready'){over=0;state('pull','위로 당겨요!');say(2);note('grip',340,160,.12,.16)}
- else if(hit){dest.copy(root.position);dest.z-=.325;state('walk','우사기가 달려가요');note('select',460,890,.13,.18)}
+ else if(hit){approach();note('select',460,890,.13,.18)}
  else{ground(e);state('free','화살표의 풀을 톡!');note('move',320,530,.08,.13)}
 }
 canvas.onpointermove=e=>{
@@ -131,6 +163,7 @@ function frame(now){
  const raw=(now-prev)/1000,dt=Math.min(.06,raw);prev=now;if(paused)return
  samples.push(raw);if(samples.length>100)samples.shift()
  t+=dt;let past=age;age+=dt
+ if(hero.position.distanceTo(dest)<.009&&route.length){hero.position.copy(dest);dest.copy(route.shift())}
  let delta=dest.clone().sub(hero.position),moving=delta.length()>.009
  if(moving&&!running&&t-lastRun>1.15&&pending!==8&&(!voice||voice.buffer!==clips[8])){
   lastRun=t;log('run');say(8)
@@ -142,7 +175,8 @@ function frame(now){
  hero.position.addScaledVector(delta.normalize(),dist);travel+=dist*2.3
  if(Math.floor(travel*2)!==lastStep){lastStep=Math.floor(travel*2);note('foot',165+R()*40,48,.09,.126)}
  }else if(mode==='walk'){ready();if(pending!==8&&voice?.buffer!==clips[8])say(5)}
- if(mode!=='free'&&!moving)yaw=0
+ if(!moving&&urban&&mode==='free')yaw=direction<0?pi:0
+ if(mode!=='free'&&!moving)yaw=direction<0?pi:0
  hero.rotation.y+=Math.atan2(sin(yaw-hero.rotation.y),cos(yaw-hero.rotation.y))*(1-Math.exp(-dt*19))
  let win=mode==='win',pull=mode==='pull',close=pull||mode==='ready'||win
  if(win){
@@ -181,14 +215,14 @@ function frame(now){
  eye.rotation.z=effort>.22?s*.32:0
  const hand=grab?new V(s*(.041+.13*fall)+proud*.382,win?.3-.08*fall+.118*proud:gripY,win?.335-.1*proud:.32):new V(.208*s,.224+.015*cos(t*4),.07+(moving?s*k[3]*.14:0))
  if(win&&s<0)hand.x=-.045-.13*fall-proud*.162
- if(pull)hand.copy(body.worldToLocal(root.position.clone().add(new V(s*.042,gripY,.012))))
+ if(pull)hand.copy(body.worldToLocal(root.position.clone().add(new V(direction*s*.042,gripY,.012*direction))))
  paw.position.copy(hand)
  let sh=new V(.126*s,.233,.04),dir=hand.clone().sub(sh)
  arm.position.lerpVectors(sh,hand,.5);arm.scale.y=dir.length()*.54;arm.quaternion.setFromUnitVectors(new V(0,1,0),dir.normalize())
  }
  if(win){
  let p=rig[1].paw.getWorldPosition(new V())
- sprout.position.copy(p.sub(root.position));sprout.rotation.z=-proud*.24
+ sprout.position.copy(p.sub(root.position));sprout.rotation.z=-proud*.24*direction
  }else{
  sprout.position.set(0,.054+.132*effort,0);sprout.rotation.z=sin(t*3)*.064
  }
@@ -196,13 +230,14 @@ function frame(now){
  for(let p of dust)if(p.visible){p.position.addScaledVector(p.v,dt);p.v.y-=5*dt;p.visible=p.position.y>0}
  let focus=hero.position.clone()
  if(!close)focus.addScaledVector(root.position.clone().sub(focus).clampLength(0,.88),.5)
- let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(1.12,1.14,zoom)*aspect,back=mix(2.66,1.85,zoom)*aspect
+ let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(urban?1.04:1.12,1.14,zoom)*aspect,back=mix(urban?3.52:2.66,1.85,zoom)*aspect
  const overhead=win?smooth(age/.43)*smooth((1.48-age)/.56):0
- const pitch=mix(Math.atan2(height-.45,back),1.42,overhead)
- const radius=mix(Math.hypot(height-.45,back),1.93*aspect,overhead)
- const aimY=mix(.45,.29,overhead),aimZ=focus.z+mix(.025,-.54,overhead)
- cam.position.set(focus.x+proud*.2-zoom*.33*(1-overhead),aimY+radius*sin(pitch),aimZ+radius*cos(pitch))
- cam.lookAt(focus.x+proud*.095,aimY,aimZ)
+ const baseY=urban?mix(.885,.45,zoom):.45
+ const pitch=mix(Math.atan2(height-baseY,back),1.42,overhead)
+ const radius=mix(Math.hypot(height-baseY,back),1.93*aspect,overhead)
+ const aimY=mix(baseY,.29,overhead),aimZ=focus.z+direction*mix(.025,-.54,overhead)
+ cam.position.set(focus.x+direction*(proud*.2-zoom*.33*(1-overhead)),aimY+radius*sin(pitch),aimZ+direction*radius*cos(pitch))
+ cam.lookAt(focus.x+direction*proud*.095,aimY,aimZ)
  cam.updateMatrixWorld()
  let [x,y]=target()
  $('pin').hidden=close
@@ -213,15 +248,15 @@ function frame(now){
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
  }
  motes.instanceMatrix.needsUpdate=true
- field.update(cam,t)
+ if(urban)city.update(cam,t,hero.position);else field.update(cam,t)
  glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5))
  cast.position.set(hero.position.x+.152,.009,hero.position.z-.12-.56*fall)
  if(automatic&&raw<.2&&raw>0){
   bench.push(raw)
   if(bench.length===40){
    let fps=40/bench.reduce((a,b)=>a+b)
-   if(fps<33&&level>0)quality(level-1)
-   else if(fps>53&&level<2)quality(level+1)
+   if(fps<34&&level>0)quality(level-1)
+   else if(fps>53&&level<(urban?1:2))quality(level+1)
    bench=[]
   }
  }
@@ -266,5 +301,5 @@ new GLTFLoader().load('usagi.glb?v=3',g=>{
  rig.push({s,paw,eye,white,rim,pupil:node('Eye'),shine:[node('Catchlight'),node('Spark')],ear:node('Ear pivot'),foot:node('Foot pivot'),arm:oval(body,0xffe5ac,0,0,0,.038,.1,.038)})
  }
  const loadMs=Math.round(performance.now());reset();clearTimeout(timeout);requestAnimationFrame(frame)
- window.inspectMeadow=()=>({level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
+ window.inspectMeadow=()=>({urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
 },undefined,fail)

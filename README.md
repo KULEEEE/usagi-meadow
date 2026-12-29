@@ -23,3 +23,16 @@ Studio 원본에서 model.py로 머리와 귀, 몸, 눈, 발의 비율을 조절
 일시정지 메뉴에서 자동, 절전, 균형, 고화질을 차례로 선택한다. 자동은 프레임 표본으로 렌더 해상도와 식생 수를 조절한다. 고화질 고정은 일부 기기에서 30fps 아래로 떨어질 수 있다.
 
 배포용 GLB에는 v2에서 수정한 볼, 귀, 눈동자와 몸 색이 포함되어 있다. 다시 만들려면 기존 v2 GLB를 별도 이름으로 보관하고 node polish.cjs original-v2.glb 명령을 실행한다. model.py는 v2의 기반 모델을 만드는 이전 단계다. 게임 내 표정과 동작은 main.js가 제어하고 초원은 landscape.js에서 생성한다.
+
+## v4 · 서울 탑골공원
+
+기본 진입은 탑골공원이다. 왼쪽 위 버튼으로 초원과 공원을 전환한다. 공원에서 종로 쪽과 팔각정 쪽을 바꿀 수 있다. 맵을 전환하면 위치와 수확 동작이 초기화된다. 삼일문 너머의 종로는 배경이며 이동 경계는 공원 안이다. 초원 바로가기는 ?map=meadow 로 연다.
+
+tapgol.js가 공원의 기와 지붕, 단청, 팔각정, 석탑, 보호각, 삼일문, 가로수와 종로 건물을 생성한다. 실제 사진과 배치 설명을 참고해 주요 지점의 거리를 압축했다. 가을빛, 가게 이름, 도로와 버스, 건물은 창작이며 지적도나 사진측량 자료로 복원하지 않았다. 그림자는 바닥 텍스처와 반투명 접지면, 유리 반사는 하이라이트와 색 띠로 표현한다. 장애물은 단순화한 원형 경계로 판정하며 카메라와 캐릭터 사이의 물체를 숨긴다.
+
+### 참고와 사용 범위
+
+- [Seoul 3D Atlas](https://github.com/synabreu/seoul-3d-atlas) · MIT. 서울 도시 디오라마의 건물 단순화, 반복 수목과 정적 배포 방식 참고. 별도 배포 데이터는 가져오지 않았다.
+- [LocationQuest](https://github.com/gelb2/LocationQuest) · Apache-2.0. 서울 지도 게임의 지역 전환과 탐색 흐름 참고. 두 저장소 모두 README와 라이선스 정보를 확인했으며 코드, 모델, 음원과 타일은 복사하지 않았다.
+- [서울관광재단 Visit Seoul](https://korean.visitseoul.net/nature/%ED%83%91%EA%B3%A8%EA%B3%B5%EC%9B%90/KOP001577) 삼일문, [GPSmyCity](https://www.gpsmycity.com/attractions/tapgol-park-2353.html) 팔각정, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Korea-Seoul-Tapgol_Park_10_Storied_Pagoda_at_Wongaksa_0095-06.JPG) 석탑과 유리 보호각, [조선비즈](https://biz.chosun.com/site/data/html_dir/2014/08/01/2014080102227.html) 수목과 입구 배치. 사진과 기사는 형태 참고에만 사용했다. 외부 사진이나 텍스처는 배포물에 포함하지 않는다.
+- 실행 엔진 Three.js MIT. 공용 우사기 GLB와 음성은 v3 제공본 그대로이며 외부 재사용 권리를 별도로 확인하지 않았다.
