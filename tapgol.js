@@ -4,7 +4,7 @@ const V=T.Vector3,{sin,cos,PI:P}=Math
 export function park(world){
  let seed=79
  const r=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
- const blocks=[],objects=[],mats=new Map(),treeCrowns=[]
+ const blocks=[],objects=[],mats=new Map(),treeCrowns=[],foreground=[]
  function tex(w,h,paint){
  let c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h)
  let m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;return m
@@ -56,7 +56,7 @@ export function park(world){
  }
  function group(x,z,radius=0){
  let o=new T.Group();o.position.set(x,0,z);world.add(o);objects.push(o)
- if(radius)blocks.push({x,z,r:radius,o})
+ if(radius){blocks.push({x,z,r:radius,o});foreground.push(o)}
  return o
  }
  function obj(parent,g,m,x,y,z,a,b,d,rot=0){
@@ -210,19 +210,21 @@ export function park(world){
  box(city,0x444645,0,-.02,10.32,28,.08,2.7)
  for(let i=-8;i<=8;i++)box(city,0xffdd88,i,.025,10.5,.65,.01,.036)
  for(let s of [-1,1]){
- box(city,0xb5aea2,s*5.46,.34,7.62,7.41,.68,.26)
- box(city,0x363839,s*5.46,.73,7.62,7.41,.109,.39)
+ const wall=group(0,0);foreground.push(wall)
+ box(wall,0xb5aea2,s*5.46,.34,7.62,7.41,.68,.26)
+ box(wall,0x363839,s*5.46,.73,7.62,7.41,.109,.39)
  for(let i=0;i<6;i++){
  let x=s*(2.4+i*1.11)
- pole(city,0x383834,x,1.12,7.62,.026,.78)
- box(city,0x414443,x,1.44,7.62,1.13,.05,.055)}
+ pole(wall,0x383834,x,1.12,7.62,.026,.78)
+ box(wall,0x414443,x,1.44,7.62,1.13,.05,.055)}
  }
  for(let i=0;i<2;i++){
+ const bus=group(0,0);foreground.push(bus)
  let x=i?3.34:-3.65,z=i?9.75:10.75
- box(city,i?0x1470bc:0x559942,x,.418,z,2.64,.67,.68)
- for(let j=0;j<8;j++)box(city,0x142936,x-.99+j*.29,.56,z-.345,.27,.28,.02)
- for(let j of [-1,1])obj(city,rod,material(0x272627),x+j*.88,.144,z,.144,.74,.144).rotation.x=P/2
- label(city,i?'  143  ':'  7025  ',x,.3,z-.35,.72,.15,'#16272e','#ffd665',P)
+ box(bus,i?0x1470bc:0x559942,x,.418,z,2.64,.67,.68)
+ for(let j=0;j<8;j++)box(bus,0x142936,x-.99+j*.29,.56,z-.345,.27,.28,.02)
+ for(let j of [-1,1])obj(bus,rod,material(0x272627),x+j*.88,.144,z,.144,.74,.144).rotation.x=P/2
+ label(bus,i?'  143  ':'  7025  ',x,.3,z-.35,.72,.15,'#16272e','#ffd665',P)
  }
  const bark=tex(128,256,(c,w,h)=>{c.fillStyle='#574638';c.fillRect(0,0,w,h);for(let i=0;i<550;i++){c.fillStyle=i%2?'#28222277':'#cbb78655';c.fillRect(r()*128,r()*256,1+r()*3,6+r()*39)}})
  const crowns=[['#254733','#547429','#9aa642','#c0b93f'],['#694421','#b37c19','#efb025','#ffdc63'],['#633326','#ad4320','#d86321','#ffac42']].map(colors=>{
@@ -292,12 +294,24 @@ export function park(world){
  }}
  return []
  }
+ // World-space bounds are static. Pad them for the width of the rabbit,
+ // moving ears and leaves so a clear centre line also protects the silhouette.
+ const occluders=foreground.map(object=>({
+  object,bounds:new T.Box3().setFromObject(object,true).expandByScalar(.42)
+ }))
+ const sight=new T.Ray(),intersection=new V(),point=new V()
+ function blocksView(bounds,eye,target,height){
+  point.copy(target);point.y+=height
+  sight.origin.copy(eye)
+  sight.direction.subVectors(point,eye).normalize()
+  return bounds.containsPoint(eye)||(sight.intersectBox(bounds,intersection)!==null&&
+   intersection.distanceToSquared(eye)<=point.distanceToSquared(eye))
+ }
  let high=1
- return {inside,path,clear,hidden:()=>blocks.filter(b=>!b.o.visible).length,quality(q){high=q;blades.setDrawRange(0,Math.floor(verts.length/9*[.28,.6,1][q])*3)},update(cam,t,hero){
- let a=cam.position,b=hero,dx=b.x-a.x,dz=b.z-a.z
- for(let {x,z,r,o} of blocks){
- let k=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)))
- o.visible=k>.98||Math.hypot(a.x+dx*k-x,a.z+dz*k-z)>r+.26
+ return {inside,path,clear,hidden:()=>occluders.filter(({object})=>!object.visible).length,quality(q){high=q;blades.setDrawRange(0,Math.floor(verts.length/9*[.28,.6,1][q])*3)},update(cam,t,hero,weed){
+ let a=cam.position,b=hero
+ for(const {object,bounds} of occluders){
+  object.visible=!(blocksView(bounds,a,hero,.28)||blocksView(bounds,a,hero,1.02)||blocksView(bounds,a,weed,.18))
  }
  treeCrowns.forEach((o,i)=>{o.visible=(high===2||i%2===0)&&o.parent.position.z* (a.z-b.z) < (a.z-b.z)*a.z+2;if(o.visible)o.rotation.z=.022*sin(t*1.4+i)})
  }}

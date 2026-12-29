@@ -16,7 +16,7 @@ meter{display:block;margin:4px auto;width:160px;height:16px}
 #view{margin-right:auto;padding:0 12px;font-size:13px}aside{z-index:4}
 #clock,#start,#stats{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 #clock{top:max(70px,calc(env(safe-area-inset-top) + 54px));padding:10px 18px;background:#fffbeeef;border-radius:23px;box-shadow:0 3px 0 #38250332;font-variant-numeric:tabular-nums}
-#start{pointer-events:auto;bottom:max(90px,calc(env(safe-area-inset-bottom) + 60px));padding:0 23px;font-size:16px}
+#start{pointer-events:auto;top:max(72px,calc(env(safe-area-inset-top) + 56px));padding:0 23px;font-size:16px}
 #start,#again{background:#176749;color:white;box-shadow:0 4px #0a402d}
 #stats{top:4px;font:11px monospace;background:#193f35bb;color:white;padding:2px 8px;border-radius:9px}
 aside,#ledger{max-height:95dvh;overflow:auto;touch-action:pan-y;justify-content:flex-start;pointer-events:auto}
@@ -27,7 +27,7 @@ aside{padding:18px;gap:10px}
 #receipt{border-block:2px dashed #d7bc88;padding:8px 0}#ledger button{width:48%;font-size:15px}
 #pin{font-size:15px;text-align:center;color:#fff;background:#184c39e8;border-radius:16px;padding:5px 10px}
 #pin:after{content:"";position:absolute;left:45%;top:98%;border:6px solid transparent;border-top-color:#184c39}
-@media(max-height:510px){#clock{top:16px;left:12px;transform:none;font-size:12px}#start{bottom:22px;left:12px;transform:none}footer{bottom:12px;justify-content:flex-end;padding-right:10px}}
+@media(max-height:510px){#clock{top:16px;left:12px;transform:none;font-size:12px}#start{top:auto;bottom:22px;left:12px;transform:none}footer{bottom:12px;justify-content:flex-end;padding-right:10px}}
 </style>
 <canvas></canvas><header><button id=view>종로 쪽</button><button id=sound aria-label="소리">♪</button><button id=pause aria-label="일시정지">Ⅱ</button></header>
 <div id=pin hidden>▼</div><footer><div><span id=tip>공원으로 가는 중…</span><meter id=bar hidden min=0 max=120 low=60 high=80 optimum=100></meter></div></footer>
@@ -37,4 +37,4 @@ aside{padding:18px;gap:10px}
 <script>
 function fail(){document.querySelector('aside').hidden=false;document.getElementById('message').textContent='불러오기 실패 · WebGL 2 확인';document.getElementById('resume').hidden=true;document.getElementById('reset').onclick=()=>location.reload()}
 const timeout=setTimeout(fail,12000)
-</script><script src="bundle.js?v=7" onerror="fail()"></script></html>
+</script><script src="bundle.js?v=7.1" onerror="fail()"></script></html>

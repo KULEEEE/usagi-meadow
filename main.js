@@ -140,7 +140,7 @@ function impact(){
 let mode='loading',paused=false,age=0,t=0,force=0,zoom=0,travel=0,dest=new V(),drag=null,model,rig=[],grip=new V(),yaw=0,from=0,lastStep=0,prev=0,over=0
 const hint=s=>$('tip').textContent=s
 function state(m,s){mode=m;age=0;hint(s);$('bar').hidden=m!=='pull';log(m)}
-const follow=new V(),seed=oval(leaves,0xffc529,0,.36,0,.073,.108,.073)
+const follow=new V(),leafPosition=new V(),cameraSpace=new V(),cameraRight=new V(),seed=oval(leaves,0xffc529,0,.36,0,.073,.108,.073)
 seed.material=new T.MeshStandardMaterial({color:0xffad00,emissive:0x854600,roughness:.27,metalness:.32})
 let heavy=false,gold=false,held=0,reward='',holdStart=null
 function grow(first=false){
@@ -259,7 +259,7 @@ function frame(now){
  if(past<delay&&age>=delay)impact()
  if(past<.4&&age>=.4)note('land',130,34,.21,.37)
  if(past<1.39&&age>=1.39){say(1);hint(reward||'야하!')}
- if(age>(job.active?2.22:3.5)){grow();win=false;force=0}
+ if(age>(job.active?2.22:3.5)){grow();win=false;close=false;force=0}
  }
  zoom=mix(zoom,+(close&&!(job.active&&win&&age>1.79)),1-Math.exp(-dt*7))
  let release=win?age-delay:-1,hold=pull||win&&release<0
@@ -327,6 +327,20 @@ function frame(now){
  cam.position.x+=shake*sin(86*release)
  cam.position.y+=shake*cos(75*release)
  cam.updateMatrixWorld()
+ sprout.getWorldPosition(leafPosition)
+ // Leave room for the next sprout on narrow screens while the close-up unwinds.
+ if(!close&&hero.position.distanceToSquared(root.position)<1.5){
+  cam.worldToLocal(cameraSpace.copy(leafPosition))
+  const halfWidth=-cameraSpace.z/cam.projectionMatrix.elements[0]
+  if(halfWidth>0){
+   const shift=cameraSpace.x-clamp(cameraSpace.x,-.73*halfWidth,.73*halfWidth)
+   if(shift){
+    cameraRight.setFromMatrixColumn(cam.matrixWorld,0)
+    cam.position.addScaledVector(cameraRight,shift)
+    cam.updateMatrixWorld()
+   }
+  }
+ }
  let [x,y]=target()
  $('pin').hidden=close
  $('pin').style.left=clamp(x,57,innerWidth-57)+'px';$('pin').style.top=clamp(y-innerHeight*.08+sin(t*5)*5,110,innerHeight-96)+'px'
@@ -336,7 +350,7 @@ function frame(now){
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
  }
  motes.instanceMatrix.needsUpdate=true
- city.update(cam,t,hero.position)
+ city.update(cam,t,hero.position,leafPosition)
  glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5)-.16*effort);glint.material.color.setHex(force>=.8&&pull?0xffca2e:0xfff5a6)
  const shadowHeight=body.position.y+.43*(1-fall)
  cast.position.set(hero.position.x+.86*shadowHeight,.012,hero.position.z-.48*shadowHeight-.58*fall*direction)
