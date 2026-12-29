@@ -1,9 +1,9 @@
 import * as T from 'three'
 
 // Cache a depth pass of stationary geometry. A second, moving mask represents
-// the small gaps in leaves above the paths. Both maps share the same sun.
-export function sunlight(scene,renderer,lawn,park){
- const sky=new T.HemisphereLight(0xc2dcff,0xffb387,1.33)
+// the small gaps in leaves above the paths.
+export function sunlight(scene,renderer,park){
+ const sky=new T.HemisphereLight(0xc2dcff,0xffb387,1.34)
  const sun=new T.DirectionalLight(0xffe0b0,2.76)
  sun.position.set(-9,10,5)
  const bounce=new T.DirectionalLight(0xffedc9,1.18)
@@ -33,13 +33,12 @@ export function sunlight(scene,renderer,lawn,park){
  }
  const leaves=new T.CanvasTexture(c)
  leaves.wrapS=leaves.wrapT=T.RepeatWrapping
- const wind={value:new T.Vector2()},strength={value:1}
+ const wind={value:new T.Vector2()},strength={value:.9}
  const detail={value:0},textures=new Set()
- for(const group of [lawn,park]){
-  group.traverse(o=>{
+ park.traverse(o=>{
    if(!o.isMesh||o.material.transparent)return
    if(o.material.map)textures.add(o.material.map)
-   if(o.parent===group&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>=14){
+   if(o.parent===park&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>=14){
     let mat=new T.MeshLambertMaterial({map:o.material.map})
 
     mat.onBeforeCompile=s=>{
@@ -62,15 +61,19 @@ export function sunlight(scene,renderer,lawn,park){
     o.castShadow=true
     o.receiveShadow=!o.isInstancedMesh
    }
-  })
- }
- function change(urban){
-  renderer.shadowMap.needsUpdate=true
-  sky.intensity=urban?1.34:1.49
-  sun.intensity=(urban?2.87:2.58)+.38*detail.value
-  strength.value=urban?.9:.81
- }
- function ultra(on,urban){
+ })
+ const disk=document.createElement('canvas')
+ disk.width=disk.height=128
+ const ctx=disk.getContext('2d')
+ const fade=ctx.createRadialGradient(64,64,0,64,64,64)
+ fade.addColorStop(0,'#fff')
+ fade.addColorStop(.4,'#ffffffae')
+ fade.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=fade
+ ctx.fillRect(0,0,128,128)
+ const contact=new T.CanvasTexture(disk)
+ contact.colorSpace=T.SRGBColorSpace
+ function ultra(on){
   detail.value=+on
   const n=on?2048:1024
   if(sun.shadow.mapSize.x!==n){
@@ -81,14 +84,14 @@ export function sunlight(scene,renderer,lawn,park){
   bounce.color.setHex(on?0xffdbac:0xffedc9)
   bounce.intensity=on?1.47:1.18
   park.fog.density=on?.044:.036
-  lawn.fog.density=on?.065:.059
   for(const tex of textures){
    tex.anisotropy=on?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1
    tex.needsUpdate=true
   }
-  change(urban)
+  renderer.shadowMap.needsUpdate=true
+  sun.intensity=2.87+.38*detail.value
  }
- return {ultra,change,tick(t){
+ return {contact,ultra,tick(t){
   wind.value.set(.008*Math.sin(t*.75),.006*Math.cos(t*.6))
  }}
 }

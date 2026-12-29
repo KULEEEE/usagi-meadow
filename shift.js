@@ -1,4 +1,5 @@
 const el=id=>document.getElementById(id)
+// Keep the original career key for returning players.
 const key='meadow.career.6'
 let career={pay:0,best:0,seeds:0},saved=true
 try{Object.assign(career,JSON.parse(localStorage.getItem(key)))}catch{saved=false}
@@ -12,7 +13,6 @@ export function begin(active){
  el('ledger').hidden=true
  el('clock').hidden=!active
  el('start').hidden=active
- el('map').hidden=active
  el('home').hidden=!active
  el('start').textContent='Lv.'+rank()+'　45초 알바 시작 ›'
  el('reset').textContent=active?'알바 다시 시작':'처음부터'

@@ -5,7 +5,6 @@ import {park} from './tapgol.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {meadow} from './landscape.js'
 import stride from './stride.json'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),panel=document.querySelector('aside'),V=T.Vector3,pi=Math.PI,{sin,cos,random:R}=Math,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,u)=>a+(b-a)*u
 const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2',{antialias:true}),antialias:true}),scene=new T.Scene,cam=new T.PerspectiveCamera(42,1,.03,60)
@@ -23,24 +22,18 @@ function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 const group=(p,...a)=>put(p,new T.Group,...a),sphere=new T.SphereGeometry(1,14,10),cube=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,9)
 function mesh(p,g,c,x,y,z,a=1,b=1,d=1){let o=put(p,new T.Mesh(g,new T.MeshLambertMaterial({color:c})),x,y,z);o.scale.set(a,b,d);return o}
 const oval=(p,...a)=>mesh(p,sphere,...a)
-const lawn=group(scene),seoul=group(scene),field=meadow(lawn),city=park(seoul)
-const lighting=sunlight(scene,renderer,lawn,seoul)
-let urban=new URLSearchParams(location.search).get('map')!=='meadow',direction=1,route=[]
-function showMap(){
- lighting.change(urban);bench=[];stable=0
- lawn.visible=!urban;seoul.visible=urban
- let area=urban?seoul:lawn;scene.fog=area.fog;scene.background=area.background
- $('map').textContent=urban?'탑골공원 → 초원':'초원 → 탑골공원'
- $('view').hidden=!urban;$('view').textContent=direction===1?'종로 쪽':'팔각정 쪽'
-}
-showMap()
+const seoul=group(scene),city=park(seoul)
+const lighting=sunlight(scene,renderer,seoul)
+scene.fog=seoul.fog
+scene.background=seoul.background
+let direction=1,route=[]
 const small=new T.SphereGeometry(1,6,4)
 function quality(l){
- level=l;field.quality(l);city.quality(l);size();bench=[]
+ level=l;city.quality(l);size();bench=[]
 }
 function setProfile(i){
  profile=i;automatic=i===0;stable=0;scale=1
- lighting.ultra(i===2,urban)
+ lighting.ultra(i===2)
  quality(i===2?2:i===1?1:navigator.deviceMemory<=3?0:1)
  $('quality').textContent='화질 · '+['자동','모바일 고화질','PC 울트라'][i]
 }
@@ -99,7 +92,7 @@ function say(i){
 }
 $('sound').onclick=()=>{wake();muted=!muted;if(muted)silence();if(master)master.gain.value=muted?0:.74;$('sound').textContent=muted?'×':'♪';note('on',600,920,.12,.2)}
 const hero=group(scene),body=group(hero),root=group(scene),sprout=group(root),leaves=group(sprout)
-function shadow(p,r){let m=mesh(p,new T.PlaneGeometry(3*r,2.4*r),0x305631,0,.008,0);m.rotation.x=-pi/2;m.material=new T.MeshBasicMaterial({color:0x35522f,map:field.soft,depthWrite:false,transparent:true,opacity:.56});return m}
+function shadow(p,r){let m=mesh(p,new T.PlaneGeometry(3*r,2.4*r),0x305631,0,.008,0);m.rotation.x=-pi/2;m.material=new T.MeshBasicMaterial({color:0x35522f,map:lighting.contact,depthWrite:false,transparent:true,opacity:.56});return m}
 const shade=shadow(hero,.31);shadow(root,.22)
 let cast=shadow(scene,.325);cast.material.opacity=.56
 const earShadows=[shadow(scene,.087),shadow(scene,.087)],weedShadow=shadow(scene,.134)
@@ -158,21 +151,18 @@ function grow(first=false){
  $('pin').textContent=gold?'✦ 황금 씨앗 +3':heavy?'굵은 풀 · 2장':job.active?'새싹 · 1장':'잡초'
  $('pin').style.background=gold?'#995100':heavy?'#663595':'#184c39'
 
- root.visible=true;root.position.copy(first?new V(.34,0,.48):hero.position.clone().add(new V(hero.position.x>0?-.69:.69,0,hero.position.z>0?-.46:.39)))
- if(urban){
+ root.visible=true;root.position.set(.54,0,4+direction*.62)
+ if(!first)
  for(let j=0;j<24;j++){
  let angle=(j%12)*Math.PI/6+.52+(hero.position.x>0?1.4:0)
  let v=hero.position.clone().add(new V(.74*Math.cos(angle),0,.74*Math.sin(angle)*direction))
- if(first)v.set(.54,0,4+direction*.62)
  let end=v.clone();end.z-=direction*.325
  if((j>=12||v.z*direction>=hero.position.z*direction)&&city.inside(v)&&city.inside(end)&&city.clear(hero.position,end)){root.position.copy(v);break}
  }
- }else root.position.z=clamp(root.position.z,-3.6,3.65)
  state('free',job.active?'10포기 도전 · 연속 완벽 3회마다 +2장':'땅을 눌러 이동 · 잡초를 톡!')
 }
-$('map').onclick=()=>{if(!model||paused||job.active)return;urban=!urban;direction=1;showMap();reset();wake()}
-$('view').onclick=()=>{if(!model||paused||job.active||mode==='win')return;direction*=-1;showMap();drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
-function reset(active=job.active){begin(active);$('view').hidden=active||!urban;prev=performance.now();bench=[];route=[];running=false;lastRun=-10;travel=lastStep=0;silence();fx.clear();hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);follow.copy(hero.position);grow(true);panel.hidden=true;paused=false}
+$('view').onclick=()=>{if(!model||paused||job.active||mode==='win')return;direction*=-1;$('view').textContent=direction===1?'종로 쪽':'팔각정 쪽';drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
+function reset(active=job.active){begin(active);$('view').hidden=active;prev=performance.now();bench=[];route=[];running=false;lastRun=-10;travel=lastStep=0;silence();fx.clear();hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,4);dest.copy(hero.position);follow.copy(hero.position);grow(true);panel.hidden=true;paused=false}
 function pause(){if(!model||paused)return;freezeTime();paused=true;panel.hidden=false;drag=null;if(mode==='pull')ready();if(ac)ac.suspend()}
 $('pause').onclick=pause;$('resume').onclick=()=>{wake();thaw();prev=performance.now();paused=false;samples=[];panel.hidden=true};$('reset').onclick=()=>{wake();reset()}
 $('start').onclick=$('again').onclick=()=>{wake();reset(true)}
@@ -184,17 +174,16 @@ document.onvisibilitychange=()=>{if(document.hidden)pause()}
 const ray=new T.Raycaster(),plane=new T.Plane(new V(0,1,0),0)
 function approach(){
  let end=root.position.clone();end.z-=direction*.325
- route=urban?city.path(hero.position,end):[end]
+ route=city.path(hero.position,end)
  if(!route.length){hint('가까이 이동해 주세요');return}
  dest.copy(route.shift());state('walk','우사기가 달려가요')
 }
 function ground(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);let v=ray.ray.intersectPlane(plane,new V());route=[]
- if(urban){
  if(!v){dest.copy(hero.position);return}
  v.x=clamp(v.x,-5.8,5.8);v.z=clamp(v.z,-6.45,6.45)
  let delta=v.clone().sub(hero.position);dest.copy(hero.position)
  for(let i=1;i<=40;i++){let next=hero.position.clone().addScaledVector(delta,i/40);if(!city.clear(hero.position,next))break;dest.copy(next)}
- }else if(v)dest.set(clamp(v.x,-3.45,3.45),0,clamp(v.z,-3.95,3.6))}
+}
 function project(v){let p=v.clone().project(cam);return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]}
 function ready(){if(pending!==8&&voice?.buffer!==clips[8])silence();force=0;state('ready',heavy?'위로 당긴 채 0.35초 유지!':'잎을 잡고 위로 쭉 ↑ 펼쳐지면 놓기')}
 function target(){return project(root.position.clone().add(new V(0,.18,0)))}
@@ -262,7 +251,7 @@ function frame(now){
  hero.position.addScaledVector(delta.normalize(),dist);travel+=dist*2.3
  if(Math.floor(travel*2)!==lastStep){lastStep=Math.floor(travel*2);note('foot',165+R()*40,48,.09,.126)}
  }else if(mode==='walk'){ready();if(pending!==8&&voice?.buffer!==clips[8])say(5)}
- if(!moving&&urban&&mode==='free')yaw=direction<0?pi:0
+ if(!moving&&mode==='free')yaw=direction<0?pi:0
  if(mode!=='free'&&!moving)yaw=direction<0?pi:0
  hero.rotation.y+=Math.atan2(sin(yaw-hero.rotation.y),cos(yaw-hero.rotation.y))*(1-Math.exp(-dt*19))
  let win=mode==='win',pull=mode==='pull',close=pull||mode==='ready'||win
@@ -326,9 +315,9 @@ function frame(now){
  let focus=hero.position.clone()
  if(!close)focus.addScaledVector(root.position.clone().sub(focus).clampLength(0,.88),.5)
  follow.lerp(focus,1-Math.exp(-dt*(close?15:9)));focus.copy(follow)
- let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(urban?1.04:1.12,1.14,zoom)*aspect,back=mix(urban?3.52:2.66,1.85,zoom)*aspect
+ let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(1.04,1.14,zoom)*aspect,back=mix(3.52,1.85,zoom)*aspect
  const overhead=win?smooth(release/.51)*smooth((1.48-age)/.56):0
- const baseY=urban?mix(.885,.45,zoom):.45
+ const baseY=mix(.885,.45,zoom)
  const pitch=mix(Math.atan2(height-baseY,back),1.42,overhead)
  const radius=mix(Math.hypot(height-baseY,back),1.93*aspect,overhead)*(reduce.matches?1:1-.042*load+.04*kick)
  const shake=reduce.matches||release<0?0:Math.exp(-13*release)*.016
@@ -347,7 +336,7 @@ function frame(now){
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
  }
  motes.instanceMatrix.needsUpdate=true
- if(urban)city.update(cam,t,hero.position);else field.update(cam,t,renderer.shadowMap.needsUpdate)
+ city.update(cam,t,hero.position)
  glint.visible=!win;glint.scale.setScalar(1+.045*sin(t*5)-.16*effort);glint.material.color.setHex(force>=.8&&pull?0xffca2e:0xfff5a6)
  const shadowHeight=body.position.y+.43*(1-fall)
  cast.position.set(hero.position.x+.86*shadowHeight,.012,hero.position.z-.48*shadowHeight-.58*fall*direction)
@@ -400,5 +389,5 @@ new GLTFLoader().load('usagi.glb?v=3',g=>{
  rig.push({s,paw,eye,white,rim,pupil:node('Eye'),shine:[node('Catchlight'),node('Spark')],ear:node('Ear pivot'),foot:node('Foot pivot'),arm:oval(body,0xffe5ac,0,0,0,.038,.1,.038)})
  }
  const loadMs=Math.round(performance.now());reset();clearTimeout(timeout);requestAnimationFrame(frame)
- window.inspectMeadow=()=>({job,profile,heavy,gold,ms:left(),dpr:renderer.getPixelRatio(),urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
+ window.inspectTapgol=()=>({job,profile,heavy,gold,ms:left(),dpr:renderer.getPixelRatio(),direction,hidden:city.hidden(),safe:city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
 },undefined,fail)
