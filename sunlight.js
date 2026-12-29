@@ -34,21 +34,27 @@ export function sunlight(scene,renderer,lawn,park){
  const leaves=new T.CanvasTexture(c)
  leaves.wrapS=leaves.wrapT=T.RepeatWrapping
  const wind={value:new T.Vector2()},strength={value:1}
- const floors=[]
+ const detail={value:0},textures=new Set()
  for(const group of [lawn,park]){
   group.traverse(o=>{
    if(!o.isMesh||o.material.transparent)return
+   if(o.material.map)textures.add(o.material.map)
    if(o.parent===group&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>=14){
     let mat=new T.MeshLambertMaterial({map:o.material.map})
-    floors.push(mat)
+
     mat.onBeforeCompile=s=>{
-     s.uniforms.leaves={value:leaves};s.uniforms.drift=wind;s.uniforms.strength=strength
-     s.fragmentShader='uniform sampler2D leaves;uniform vec2 drift;uniform float strength;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     s.uniforms.detail=detail;s.uniforms.leaves={value:leaves};s.uniforms.drift=wind;s.uniforms.strength=strength
+     s.fragmentShader='uniform float detail;uniform sampler2D leaves;uniform vec2 drift;uniform float strength;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
        vec2 coord=vMapUv*vec2(3.8,3.);
        float mask=texture2D(leaves,coord+drift,.95).r;
        float holes=texture2D(leaves,coord*1.82-drift,1.35).r;
        float light=smoothstep(.09,.94,mask*.75+holes*.25);
        outgoingLight*=mix(vec3(1.),mix(vec3(.37,.49,.72),vec3(1.22,1.14,1.02),light),strength);
+       if(detail>.5){
+         vec3 grain=texture2D(map,vMapUv*19.).rgb;
+         outgoingLight*=.93+.14*grain;
+         outgoingLight+=vec3(.16,.093,.036)*pow(light,5.)*smoothstep(.1,.95,holes);
+       }
        #include <opaque_fragment>`)
     }
     o.material=mat;o.receiveShadow=true
@@ -61,10 +67,28 @@ export function sunlight(scene,renderer,lawn,park){
  function change(urban){
   renderer.shadowMap.needsUpdate=true
   sky.intensity=urban?1.34:1.49
-  sun.intensity=urban?2.87:2.58
+  sun.intensity=(urban?2.87:2.58)+.38*detail.value
   strength.value=urban?.9:.81
  }
- return {change,tick(t){
+ function ultra(on,urban){
+  detail.value=+on
+  const n=on?2048:1024
+  if(sun.shadow.mapSize.x!==n){
+   sun.shadow.map?.dispose()
+   sun.shadow.map=null
+   sun.shadow.mapSize.set(n,n)
+  }
+  bounce.color.setHex(on?0xffdbac:0xffedc9)
+  bounce.intensity=on?1.47:1.18
+  park.fog.density=on?.044:.036
+  lawn.fog.density=on?.065:.059
+  for(const tex of textures){
+   tex.anisotropy=on?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1
+   tex.needsUpdate=true
+  }
+  change(urban)
+ }
+ return {ultra,change,tick(t){
   wind.value.set(.008*Math.sin(t*.75),.006*Math.cos(t*.6))
  }}
 }

@@ -1,3 +1,4 @@
+import {job,begin,left,score,settle,freezeTime,thaw,updateClock} from './shift.js'
 import {harvestFX} from './impact.js'
 import {sunlight} from './sunlight.js'
 import {park} from './tapgol.js'
@@ -8,8 +9,14 @@ import {meadow} from './landscape.js'
 import stride from './stride.json'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),panel=document.querySelector('aside'),V=T.Vector3,pi=Math.PI,{sin,cos,random:R}=Math,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,u)=>a+(b-a)*u
 const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2',{antialias:true}),antialias:true}),scene=new T.Scene,cam=new T.PerspectiveCamera(42,1,.03,60)
-let level=1,automatic=true,bench=[],highDpr=1.35
-function size(){renderer.setPixelRatio(Math.min(devicePixelRatio,[.85,1.09,highDpr][level]));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+let level=1,automatic=true,bench=[],profile=0,scale=1,stable=0
+const desktop=matchMedia('(pointer:fine)').matches
+function size(){
+ const budget=[desktop?2360000:1050000,1250000,4200000][profile]
+ const ratio=Math.min(devicePixelRatio*[1,1,1.22][profile],[1.15,1.45,2][profile],Math.sqrt(budget/(innerWidth*innerHeight)))*scale
+ renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight)
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+}
 onresize=size;size()
 scene.background=new T.Color(0x8cdafa);scene.fog=new T.Fog(0xfffbe4,6,21)
 function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
@@ -20,7 +27,7 @@ const lawn=group(scene),seoul=group(scene),field=meadow(lawn),city=park(seoul)
 const lighting=sunlight(scene,renderer,lawn,seoul)
 let urban=new URLSearchParams(location.search).get('map')!=='meadow',direction=1,route=[]
 function showMap(){
- lighting.change(urban);highDpr=urban?1.25:1.39;bench=[];if(level===2)size()
+ lighting.change(urban);bench=[];stable=0
  lawn.visible=!urban;seoul.visible=urban
  let area=urban?seoul:lawn;scene.fog=area.fog;scene.background=area.background
  $('map').textContent=urban?'탑골공원 → 초원':'초원 → 탑골공원'
@@ -28,9 +35,40 @@ function showMap(){
 }
 showMap()
 const small=new T.SphereGeometry(1,6,4)
-function quality(l){level=l;field.quality(l);city.quality(l);size();bench=[]}
-quality(navigator.deviceMemory<=3?0:1)
-$('quality').onclick=()=>{let i=($('quality').selectedIndex||0)+1;i%=4;$('quality').selectedIndex=i;automatic=!i;quality(i?i-1:1);$('quality').textContent='화질 · '+['자동','절전','균형','고화질'][i]}
+function quality(l){
+ level=l;field.quality(l);city.quality(l);size();bench=[]
+}
+function setProfile(i){
+ profile=i;automatic=i===0;stable=0;scale=1
+ lighting.ultra(i===2,urban)
+ quality(i===2?2:i===1?1:navigator.deviceMemory<=3?0:1)
+ $('quality').textContent='화질 · '+['자동','모바일 고화질','PC 울트라'][i]
+}
+setProfile(0)
+$('quality').onclick=()=>setProfile((profile+1)%3)
+$('perf').onclick=()=>{$('stats').hidden=!$('stats').hidden;$('perf').textContent='FPS 표시 · '+($('stats').hidden?'끔':'켬')}
+function budgetFrame(raw){
+ if(raw<=0||raw>.5)return
+ bench.push(raw)
+ if(bench.length<(bench[0]>.04?16:36))return
+ const fps=bench.length/bench.reduce((a,b)=>a+b)
+ bench=[]
+ if(!$('stats').hidden)$('stats').textContent=Math.round(fps)+' FPS · '+canvas.width+'×'+canvas.height
+ const pc=profile===2||automatic&&desktop
+ const low=pc?54:32,high=pc?58:49
+ const floor=[.55,.61,.72][profile]
+ let next=scale,q=level
+ if(fps<low){
+  stable=0
+  next=Math.max(floor,scale*(fps<low*.75?.8:.91))
+  if(automatic&&scale<=.8)q=0
+ }else if(fps>high&&++stable>=3){
+  stable=0
+  if(scale<1)next=Math.min(1,scale+.07)
+  else if(automatic&&q<2)q++
+ }else if(fps<=high)stable=0
+ if(next!==scale||q!==level){scale=next;quality(q)}
+}
 const motes=put(scene,new T.InstancedMesh(small,new T.MeshBasicMaterial({color:0xfffec5}),55)),speck=new T.Object3D()
 let running=false,pending=0,lastRun=-10,ac,analyser,master,voice,muted=false,clips={},files={},events=[]
 for(let i of [8,1,2,5,11])files[i]=fetch(i+'.wav').then(r=>r.arrayBuffer()).catch(()=>null)
@@ -109,7 +147,17 @@ function impact(){
 let mode='loading',paused=false,age=0,t=0,force=0,zoom=0,travel=0,dest=new V(),drag=null,model,rig=[],grip=new V(),yaw=0,from=0,lastStep=0,prev=0,over=0
 const hint=s=>$('tip').textContent=s
 function state(m,s){mode=m;age=0;hint(s);$('bar').hidden=m!=='pull';log(m)}
+const follow=new V(),seed=oval(leaves,0xffc529,0,.36,0,.073,.108,.073)
+seed.material=new T.MeshStandardMaterial({color:0xffad00,emissive:0x854600,roughness:.27,metalness:.32})
+let heavy=false,gold=false,held=0,reward='',holdStart=null
 function grow(first=false){
+ heavy=job.active&&job.n%3===2
+ gold=job.active&&(job.n===3||job.n===7||job.n===11)
+ seed.visible=gold
+ leaves.children.slice(0,5).forEach((o,i)=>o.material.color.setHex((heavy?[0x6148ad,0x8164db,0xefadff,0xbc68ed,0x953db3]:[0x14ae8c,0x22c568,0x8ff942,0x27cb76,0x0d9874])[i]))
+ $('pin').textContent=gold?'✦ 황금 씨앗 +3':heavy?'굵은 풀 · 2장':job.active?'새싹 · 1장':'잡초'
+ $('pin').style.background=gold?'#995100':heavy?'#663595':'#184c39'
+
  root.visible=true;root.position.copy(first?new V(.34,0,.48):hero.position.clone().add(new V(hero.position.x>0?-.69:.69,0,hero.position.z>0?-.46:.39)))
  if(urban){
  for(let j=0;j<24;j++){
@@ -120,13 +168,18 @@ function grow(first=false){
  if((j>=12||v.z*direction>=hero.position.z*direction)&&city.inside(v)&&city.inside(end)&&city.clear(hero.position,end)){root.position.copy(v);break}
  }
  }else root.position.z=clamp(root.position.z,-3.6,3.65)
- state('free','땅을 눌러 이동 · 화살표의 풀을 톡!')
+ state('free',job.active?'10포기 도전 · 연속 완벽 3회마다 +2장':'땅을 눌러 이동 · 잡초를 톡!')
 }
-$('map').onclick=()=>{if(!model||paused)return;urban=!urban;direction=1;showMap();reset();wake()}
-$('view').onclick=()=>{if(!model||paused||mode==='win')return;direction*=-1;showMap();drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
-function reset(){route=[];running=false;lastRun=-10;travel=lastStep=0;silence();fx.clear();hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);grow(true);panel.hidden=true;paused=false}
-function pause(){if(!model||paused)return;paused=true;panel.hidden=false;drag=null;if(mode==='pull')ready();if(ac)ac.suspend()}
-$('pause').onclick=pause;$('resume').onclick=()=>{wake();paused=false;panel.hidden=true};$('reset').onclick=()=>{wake();reset()}
+$('map').onclick=()=>{if(!model||paused||job.active)return;urban=!urban;direction=1;showMap();reset();wake()}
+$('view').onclick=()=>{if(!model||paused||job.active||mode==='win')return;direction*=-1;showMap();drag=null;route=[];dest.copy(hero.position);yaw=direction===1?0:pi;grow()}
+function reset(active=job.active){begin(active);$('view').hidden=active||!urban;prev=performance.now();bench=[];route=[];running=false;lastRun=-10;travel=lastStep=0;silence();fx.clear();hero.rotation.y=direction<0?pi:0;drag=null;force=zoom=yaw=0;hero.position.set(-.24,0,urban?4:-.2);dest.copy(hero.position);follow.copy(hero.position);grow(true);panel.hidden=true;paused=false}
+function pause(){if(!model||paused)return;freezeTime();paused=true;panel.hidden=false;drag=null;if(mode==='pull')ready();if(ac)ac.suspend()}
+$('pause').onclick=pause;$('resume').onclick=()=>{wake();thaw();prev=performance.now();paused=false;samples=[];panel.hidden=true};$('reset').onclick=()=>{wake();reset()}
+$('start').onclick=$('again').onclick=()=>{wake();reset(true)}
+$('back').onclick=$('home').onclick=()=>{wake();reset(false)}
+function finish(){
+ settle();drag=null;paused=true;silence();note('done',554,1108,.3,.18)
+}
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 const ray=new T.Raycaster(),plane=new T.Plane(new V(0,1,0),0)
 function approach(){
@@ -143,23 +196,25 @@ function ground(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/i
  for(let i=1;i<=40;i++){let next=hero.position.clone().addScaledVector(delta,i/40);if(!city.clear(hero.position,next))break;dest.copy(next)}
  }else if(v)dest.set(clamp(v.x,-3.45,3.45),0,clamp(v.z,-3.95,3.6))}
 function project(v){let p=v.clone().project(cam);return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]}
-function ready(){if(pending!==8&&voice?.buffer!==clips[8])silence();force=0;state('ready','잎을 잡고 위로 쭉 ↑ 펼쳐지면 놓기')}
+function ready(){if(pending!==8&&voice?.buffer!==clips[8])silence();force=0;state('ready',heavy?'위로 당긴 채 0.35초 유지!':'잎을 잡고 위로 쭉 ↑ 펼쳐지면 놓기')}
 function target(){return project(root.position.clone().add(new V(0,.18,0)))}
 canvas.onpointerdown=e=>{
  if(!model||paused||drag||mode==='win')return
+ if(job.active&&left()<=0)return
  wake();canvas.setPointerCapture(e.pointerId)
  const [x,y]=target(),hit=Math.hypot(x-e.clientX,y-e.clientY)<Math.max(53,innerHeight*(mode==='ready'?.138:.081))
  drag={id:e.pointerId,y:e.clientY}
- if(!hit&&mode==='free'&&Math.hypot(e.clientX-parseFloat($('pin').style.left),e.clientY-parseFloat($('pin').style.top)+12)<38){approach();return}
- if(hit&&mode==='ready'){over=0;overThreshold=false;state('pull','위로 당겨요!');say(2);note('grip',340,160,.12,.16)}
+ if(!hit&&mode==='free'&&Math.hypot(e.clientX-parseFloat($('pin').style.left),e.clientY-parseFloat($('pin').style.top)+12)<56){approach();return}
+ if(hit&&mode==='ready'){holdStart=null;held=0;over=0;overThreshold=false;state('pull','위로 당겨요!');say(2);note('grip',340,160,.12,.16)}
  else if(hit){approach();note('select',460,890,.13,.18)}
- else{ground(e);state('free','화살표의 풀을 톡!');note('move',320,530,.08,.13)}
+ else{ground(e);state('free','잡초를 톡!');note('move',320,530,.08,.13)}
 }
 canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
  if(mode==='free')ground(e)
  if(mode!=='pull')return
  const old=force;force=clamp((drag.y-e.clientY)/clamp(innerHeight*.1,64,96),0,1.2)
+ if(force<.6)holdStart=null;else holdStart??=performance.now()
  if(old<=1.1&&force>1.1)over=t
  if(Math.floor(force*8)>Math.floor(old*8))note('pull',166+force*412,224+force*735,.065,.055+.052*force)
  if(force>=.8&&!overThreshold){overThreshold=true;note('taut',690,1160,.066,.1)}
@@ -168,23 +223,31 @@ canvas.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
  if(mode==='pull'){
  canvas.onpointermove(e)
- if(force>=.6){
+ if(job.active&&left()<=-1000){finish();return}
+ if(force>=.6&&(!heavy||performance.now()-holdStart>=350)){
  perfect=force>=.8&&(force<=1.1||t-over<=.12)
- state('win',perfect?'쏙! 뿌리까지 한 번에!':'뽑았다!')
+ reward=score(perfect,heavy,gold)
+ state('win',reward|| (perfect?'쏙! 뿌리까지 한 번에!':'뽑았다!'))
  silence()
  fx.burst(root.position,perfect,level)
  // Request the pulse in the gesture handler while user activation is live.
  if(!reduce.matches&&navigator.vibrate)navigator.vibrate([0,65,perfect?21:13])
- }else{ready();say(11);hint('조금 더 위로 당겨 봐!')}
+ }else{job.combo=0;ready();say(11);hint(heavy?'당긴 채 0.35초 기다려!':'조금 더 위로 당겨 봐!')}
  }
  drag=null
 }
 canvas.onpointercancel=()=>{drag=null;if(mode==='pull')ready()}
+const wave=new Float32Array(256)
 let pout,smile,tongue,expression=0,peaks={},samples=[],clock=0
 function smooth(x){let u=clamp(x);return u*u*(3-2*u)}
 function frame(now){
  requestAnimationFrame(frame)
  const raw=(now-prev)/1000,dt=Math.min(.06,raw);prev=now;if(paused)return
+ if(job.active){
+  updateClock()
+  if(left()<=0&&!(mode==='pull'&&left()>-1000)&&!(mode==='win'&&age<1.95)){finish();return}
+ }
+ $('start').hidden=job.active||mode!=='free'
  samples.push(raw);if(samples.length>100)samples.shift()
  t+=dt;let past=age;age+=dt
  if(hero.position.distanceTo(dest)<.009&&route.length){hero.position.copy(dest);dest.copy(route.shift())}
@@ -206,13 +269,13 @@ function frame(now){
  if(win){
  if(past<delay&&age>=delay)impact()
  if(past<.4&&age>=.4)note('land',130,34,.21,.37)
- if(past<1.39&&age>=1.39){say(1);hint('야하!')}
- if(age>3.5){grow();win=false;force=0}
+ if(past<1.39&&age>=1.39){say(1);hint(reward||'야하!')}
+ if(age>(job.active?2.22:3.5)){grow();win=false;force=0}
  }
- zoom=mix(zoom,+close,1-Math.exp(-dt*7))
+ zoom=mix(zoom,+(close&&!(job.active&&win&&age>1.79)),1-Math.exp(-dt*7))
  let release=win?age-delay:-1,hold=pull||win&&release<0
  const kick=win&&release>=0?Math.sin(Math.PI*clamp(release/.215)):0
- let fall=win?smooth(release/.335)*smooth((1.39-age)/.45):0,proud=win?clamp((age-1.24)*4)*clamp((3.15-age)*4):0
+ let fall=win?smooth(release/.335)*smooth((1.39-age)/.45):0,proud=win?clamp((age-1.24)*4)*clamp(((job.active?2.21:3.15)-age)*4):0
  expression=win?smooth(release/.18)*smooth((1.4-age)/.29):0
  pout.visible=expression>.55
  for(let o of [smile,tongue]){
@@ -258,9 +321,11 @@ function frame(now){
  sprout.position.set(0,.054+.132*stretch+.004*tremor,0);sprout.rotation.z=sin(t*3)*.064+.03*tremor
  }
  leaves.scale.set(.67-proud*.325-fall*.22-kick*.195,.63+effort*.14,.68);leaves.rotation.x=effort*.66+fall*1.1+kick*.49
+ if(heavy)leaves.scale.multiplyScalar(1.32)
  fx.draw(release,direction)
  let focus=hero.position.clone()
  if(!close)focus.addScaledVector(root.position.clone().sub(focus).clampLength(0,.88),.5)
+ follow.lerp(focus,1-Math.exp(-dt*(close?15:9)));focus.copy(follow)
  let aspect=Math.max(1,.57/cam.aspect)+proud*.16,height=mix(urban?1.04:1.12,1.14,zoom)*aspect,back=mix(urban?3.52:2.66,1.85,zoom)*aspect
  const overhead=win?smooth(release/.51)*smooth((1.48-age)/.56):0
  const baseY=urban?mix(.885,.45,zoom):.45
@@ -275,8 +340,8 @@ function frame(now){
  cam.updateMatrixWorld()
  let [x,y]=target()
  $('pin').hidden=close
- $('pin').style.left=clamp(x,23,innerWidth-23)+'px';$('pin').style.top=clamp(y-innerHeight*.08+sin(t*5)*5,110,innerHeight-96)+'px'
- if(pull){$('bar').value=force*100;hint(force>=.8&&force<=1.1?'지금 놓기!':force>=.6?'손을 떼면 쏙!':'조금 더 쭉 ↑')}
+ $('pin').style.left=clamp(x,57,innerWidth-57)+'px';$('pin').style.top=clamp(y-innerHeight*.08+sin(t*5)*5,110,innerHeight-96)+'px'
+ if(pull){held=holdStart===null?0:performance.now()-holdStart;$('bar').value=force*100;hint(heavy&&force>=.6&&held<350?'버텨! '+Math.floor(held/3.5)+'%':force>=.8&&force<=1.1?'지금 놓기!':force>=.6?'손을 떼면 쏙!':'조금 더 쭉 ↑')}
  for(let i=0;i<55;i++){
   speck.position.set(sin(i*11+t*.15)*4,.25+.9*(1+sin(i*3+t*.54)),4*cos(i*9+t*.09))
   speck.scale.setScalar(.004*(1+sin(i+t*2)));speck.updateMatrix();motes.setMatrixAt(i,speck.matrix)
@@ -292,21 +357,10 @@ function frame(now){
  })
  weedShadow.visible=!win
  weedShadow.position.set(root.position.x+.126+.1*effort,.011,root.position.z-.079-.05*effort)
- if((automatic||level===2)&&raw<.2&&raw>0){
-  bench.push(raw)
-  if(bench.length===32){
-   let fps=32/bench.reduce((a,b)=>a+b)
-   if(level===2){
-    const next=clamp(highDpr*(fps<30?.88:fps>51?1.08:1),1.04,1.8)
-    if(next!==highDpr){highDpr=next;size()}
-   }else if(fps<34&&level>0)quality(level-1)
-   else if(fps>55&&level<1)quality(level+1)
-   bench=[]
-  }
- }
+ budgetFrame(raw)
  lighting.tick(t)
  renderer.render(scene,cam)
- if(analyser){let buf=new Float32Array(256);analyser.getFloatTimeDomainData(buf);let max=buf.reduce((a,v)=>Math.max(a,Math.abs(v)),0);peaks[mode]=Math.max(peaks[mode]||0,max)}
+ if(analyser){let buf=wave;analyser.getFloatTimeDomainData(buf);let max=buf.reduce((a,v)=>Math.max(a,Math.abs(v)),0);peaks[mode]=Math.max(peaks[mode]||0,max)}
 }
 new GLTFLoader().load('usagi.glb?v=3',g=>{
  model=g.scene;body.add(model);model.scale.setScalar(.358)
@@ -346,5 +400,5 @@ new GLTFLoader().load('usagi.glb?v=3',g=>{
  rig.push({s,paw,eye,white,rim,pupil:node('Eye'),shine:[node('Catchlight'),node('Spark')],ear:node('Ear pivot'),foot:node('Foot pivot'),arm:oval(body,0xffe5ac,0,0,0,.038,.1,.038)})
  }
  const loadMs=Math.round(performance.now());reset();clearTimeout(timeout);requestAnimationFrame(frame)
- window.inspectMeadow=()=>({dpr:renderer.getPixelRatio(),urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
+ window.inspectMeadow=()=>({job,profile,heavy,gold,ms:left(),dpr:renderer.getPixelRatio(),urban,direction,hidden:city.hidden(),safe:!urban||city.inside(hero.position),level,automatic,loadMs,age,expression,paused,triangles:renderer.info.render.triangles,peaks,mode,force,target:target(),pos:hero.position.toArray(),sound:ac?.state,gain:master?.gain.value,clips:Object.keys(clips),events,fps:Math.round(samples.length/samples.reduce((a,b)=>a+b,0)),calls:renderer.info.render.calls})
 },undefined,fail)

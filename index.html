@@ -13,11 +13,28 @@ footer div{padding:13px 21px;font-size:14px}aside{background:#fff9e9;width:280px
 aside button{width:100%;background:#ffce66;font-size:16px} [hidden]{display:none!important}
 #pin{position:fixed;pointer-events:none;font-size:25px;color:#fff;text-shadow:0 2px 3px #52310d;transform:translate(-50%,-100%)}
 meter{display:block;margin:4px auto;width:160px;height:16px}
-#map,#view{font-size:14px;padding:0 12px}#map{margin-right:auto}#view{font-size:12px}aside{z-index:4}</style>
+#map,#view{font-size:14px;padding:0 12px}#map{margin-right:auto}#view{font-size:12px}aside{z-index:4}
+#clock,#start,#stats{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+#clock{top:max(70px,calc(env(safe-area-inset-top) + 54px));padding:10px 18px;background:#fffbeeef;border-radius:23px;box-shadow:0 3px 0 #38250332;font-variant-numeric:tabular-nums}
+#start{pointer-events:auto;bottom:max(90px,calc(env(safe-area-inset-bottom) + 60px));padding:0 23px;font-size:16px}
+#start,#again{background:#176749;color:white;box-shadow:0 4px #0a402d}
+#stats{top:4px;font:11px monospace;background:#193f35bb;color:white;padding:2px 8px;border-radius:9px}
+aside,#ledger{max-height:95dvh;overflow:auto;touch-action:pan-y;justify-content:flex-start;pointer-events:auto}
+aside{padding:18px;gap:10px}
+#ledger{position:fixed;inset:0;margin:auto;width:min(316px,94vw);height:fit-content;background:#fff8df;border:5px solid #fffdf5;border-radius:25px;text-align:center;padding:22px;box-shadow:0 0 0 100vmax #16342466;z-index:6}
+#title,#total{font-size:23px;color:#16563e}
+#receipt,#career{white-space:pre-line;line-height:1.7;margin:12px 0;font-size:14px}
+#receipt{border-block:2px dashed #d7bc88;padding:8px 0}#ledger button{width:48%;font-size:15px}
+#pin{font-size:15px;text-align:center;color:#fff;background:#184c39e8;border-radius:16px;padding:5px 10px}
+#pin:after{content:"";position:absolute;left:45%;top:98%;border:6px solid transparent;border-top-color:#184c39}
+@media(max-height:510px){#clock{top:16px;left:12px;transform:none;font-size:12px}#start{bottom:22px;left:12px;transform:none}footer{bottom:12px;justify-content:flex-end;padding-right:10px}}
+</style>
 <canvas></canvas><header><button id=map>초원으로</button><button id=view>종로 쪽</button><button id=sound aria-label="소리">♪</button><button id=pause aria-label="일시정지">Ⅱ</button></header>
 <div id=pin hidden>▼</div><footer><div><span id=tip>공원으로 가는 중…</span><meter id=bar hidden min=0 max=120 low=60 high=80 optimum=100></meter></div></footer>
-<aside hidden><span id=message>잠깐 쉬는 중</span><button id=resume>계속하기</button><button id=quality>화질 · 자동</button><button id=reset>처음부터</button></aside>
+<button hidden id=start></button><div hidden id=clock></div><div hidden id=stats></div>
+<section hidden id=ledger><div id=title></div><div id=receipt></div><div id=total></div><div id=career></div><button id=again>재도전</button> <button id=back>산책하기</button></section>
+<aside hidden><span id=message>잠깐 쉬는 중</span><button id=resume>계속하기</button><button id=quality>화질 · 자동</button><button id=perf>FPS 표시 · 끔</button><button hidden id=home>알바 포기 · 산책</button><button id=reset>처음부터</button></aside>
 <script>
 function fail(){document.querySelector('aside').hidden=false;document.getElementById('message').textContent='불러오기 실패 · WebGL 2 확인';document.getElementById('resume').hidden=true;document.getElementById('reset').onclick=()=>location.reload()}
 const timeout=setTimeout(fail,12000)
-</script><script src="bundle.js?v=5" onerror="fail()"></script></html>
+</script><script src="bundle.js?v=6" onerror="fail()"></script></html>
