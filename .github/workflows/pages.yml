@@ -6,20 +6,20 @@ on:
     inputs:
       runner:
         type: choice
-        options: [macos-15, ubuntu-24.04-arm, ubuntu-latest]
-        default: macos-15
+        options: [ubuntu-slim, macos-15, ubuntu-24.04-arm, ubuntu-latest]
+        default: ubuntu-slim
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: seoul-pages
+  group: seoul-pages-static
   cancel-in-progress: true
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 12
+    runs-on: ${{ inputs.runner || 'ubuntu-slim' }}
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
