@@ -7,7 +7,7 @@ on:
       runner:
         type: choice
         options: [ubuntu-slim, macos-15, ubuntu-24.04-arm, ubuntu-latest]
-        default: ubuntu-slim
+        default: ubuntu-latest
 permissions:
   contents: read
   pages: write
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner || 'ubuntu-slim' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 10
     environment:
       name: github-pages
@@ -37,10 +37,33 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v5
-      - name: Check live HTML and JavaScript
+
+      - name: Compare deployed game and redirects with staged files
+        shell: bash
         run: |
-          for attempt in {1..20}; do
-            if curl -fsSL 'https://kuleeee.github.io/usagi-meadow/' | cmp - site/index.html && curl -fsSL "https://kuleeee.github.io/usagi-meadow/bundle.js?check=$GITHUB_SHA" | cmp - site/bundle.js; then exit 0; fi
-            sleep 10
+          cd site
+          base=https://kuleeee.github.io/usagi-meadow/
+          files=(index.html bundle.js district18.js city.json *.wav *.glb *.glb.gz maps20/*.webp v*/index.html)
+          pending=("${files[@]}")
+          for attempt in {1..12}; do
+            failed=()
+            for file in "${pending[@]}"; do
+              path="$file"
+              case "$file" in
+                index.html) path="" ;;
+                bundle.js) path=$(grep -oE 'bundle[.]js[?]v=[[:alnum:]._-]+' index.html | head -1) ;;
+                v*/index.html) path="${file%index.html}" ;;
+              esac
+              if ! curl --max-time 12 -fsSL "$base$path" | cmp -s - "$file"; then
+                failed+=("$file")
+              fi
+            done
+            if (( ${#failed[@]} == 0 )); then
+              echo "Verified ${#files[@]} public files at $base" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for ${failed[*]}"
+            pending=("${failed[@]}")
+            sleep 12
           done
           exit 1
