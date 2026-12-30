@@ -1,7 +1,7 @@
 # 우사기의 서울 산책
 [최신판 플레이](https://kuleeee.github.io/usagi-meadow/)
 
-GitHub Pages는 main 루트의 실행판 하나만 제공한다. 강남 에디션 v19는 seoul-v19의 262157a에서 가져왔다. 산책 지도에서 목적지를 선택하거나 왼쪽 스틱과 WASD로 이동한다. 가까운 풀을 누르고 위로 당겨 수확한다. 이전 v11 배포는 a7d7e0c에 보존했다.
+GitHub Pages는 main 루트의 실행판 하나만 제공한다. 강남 에디션 v20은 seoul-v20의 b87071a에서 가져왔다. 산책 지도에서 목적지를 선택하거나 왼쪽 스틱과 WASD로 이동한다. 가까운 풀을 누르고 위로 당겨 수확한다. 이전 v11 배포는 a7d7e0c에 보존했다.
 
 업데이트 시 루트의 실행 파일과 에셋을 교체하고 index.html의 bundle.js 쿼리 버전을 올린다. 이전 버전 경로에는 기본 주소로 연결하는 index.html만 남긴다. 기존 소스 및 실행판은 Git 이력에 보존한다. v7.1은 7769c97, v9와 v10 동시 공개 시점은 79d276d다.
 
@@ -20,3 +20,5 @@ GitHub Pages는 main 루트의 실행판 하나만 제공한다. 강남 에디�
 별도 지시가 없으면 최신판 완성 시 이 주소에 반영하고 공개 사이트에서 검증한다.
 
 강남 지도 파생 자료 [district18.js](district18.js) © OpenStreetMap contributors, ODbL 1.0.
+
+[강남 v20 텍스처 출처 및 라이선스](Materials.md)
