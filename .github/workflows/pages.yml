@@ -30,7 +30,7 @@ jobs:
       - name: Stage public files only
         run: |
           mkdir site
-          git archive HEAD -- . ':!_legacy' ':!.github' ':!.gitignore' | tar -x -C site
+          git archive HEAD -- . ':(exclude)_legacy' ':(exclude).github' ':(exclude).gitignore' | tar -x -C site
           test -s site/index.html && test -s site/bundle.js
       - uses: actions/upload-pages-artifact@v5
         with:
