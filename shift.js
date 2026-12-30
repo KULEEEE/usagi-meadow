@@ -50,7 +50,7 @@ export function settle(){
  const extra=s.n>=10?4+s.level:0
  s.total=s.pay+extra
  const record=s.n>career.best
- career.pay+=s.total
+ career.pay+=s.total;career.cash+=s.total
  career.best=Math.max(career.best,s.n)
  career.seeds+=s.gold
  try{localStorage.setItem(key,JSON.stringify(career))}catch{saved=false}
@@ -60,4 +60,28 @@ export function settle(){
  el('receipt').textContent='일반 '+(s.n-s.heavy)+' · 굵은 풀 '+s.heavy+'　+'+(s.n+s.heavy)+'장\n완벽 '+s.perfect+' · 최대 '+s.peak+'콤보　+'+(s.perfect+s.bonus)+'장\n황금 씨앗 '+s.gold+'　+'+3*s.gold+'장\n의뢰 보너스　+'+extra+'장'
  el('total').textContent='보수　'+s.total+'장'
  el('career').textContent=(record?'신기록! ':'최고 ')+career.best+'포기 · 씨앗 '+career.seeds+'개\nLv.'+rank()+' · 누적 '+career.pay+'장'+(rank()<5?' · 승급까지 '+(30-career.pay%30)+'장':' · 달인')+(saved?'':'\n이 기기에서는 임시 저장만 가능해요')
+}
+
+export const bag=career
+Object.assign(bag,{cash:bag.cash??bag.pay,gear:bag.gear||[0,0,0],visited:!!bag.visited})
+export function save(){
+ try{localStorage.setItem(key,JSON.stringify(bag))}catch{saved=false;el('market').title='저장 실패'}
+}
+export function grant(amount,seeds=0){
+ bag.pay+=amount;bag.cash+=amount;bag.seeds+=seeds;save()
+ el('start').textContent='Lv.'+rank()+'　45초 알바 ›'
+}
+export function store(){
+ el('shelf').replaceChildren()
+ el('balance').textContent='보수 '+bag.cash+'장 · 황금 씨앗 '+bag.seeds+'개'
+ const names=['장갑','운동화','바구니']
+ bag.gear.forEach((n,i)=>{
+  let price=[4,10,24,48][n],seed=n===3?1:0
+  const button=document.createElement('button')
+  button.id='gear'+i
+  button.textContent=names[i]+' Lv.'+n+'　'+(price?price+'장'+(seed?' + 씨앗 1':''):'최고')
+  button.disabled=!price||bag.cash<price||bag.seeds<seed
+  button.onclick=()=>{bag.cash-=price;bag.seeds-=seed;bag.gear[i]++;save();store()}
+  el('shelf').append(button)
+ })
 }

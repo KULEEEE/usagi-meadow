@@ -10,7 +10,7 @@ export function sunlight(scene,renderer,park){
  bounce.position.set(2,3,-6)
  scene.add(sun,bounce,sky)
  renderer.shadowMap.enabled=true
- renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.type=T.BasicShadowMap
  renderer.shadowMap.autoUpdate=false
  sun.castShadow=true
  sun.shadow.mapSize.set(1024,1024)
@@ -38,19 +38,19 @@ export function sunlight(scene,renderer,park){
  park.traverse(o=>{
    if(!o.isMesh||o.material.transparent)return
    if(o.material.map)textures.add(o.material.map)
-   if(o.parent===park&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>=14){
+   if(o.name==='Ground'){
     let mat=new T.MeshLambertMaterial({map:o.material.map})
 
     mat.onBeforeCompile=s=>{
-     s.uniforms.detail=detail;s.uniforms.leaves={value:leaves};s.uniforms.drift=wind;s.uniforms.strength=strength
+     s.vertexShader='varying vec3 vGround;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGround=position;');s.fragmentShader='varying vec3 vGround;\n'+s.fragmentShader;s.uniforms.detail=detail;s.uniforms.leaves={value:leaves};s.uniforms.drift=wind;s.uniforms.strength=strength
      s.fragmentShader='uniform float detail;uniform sampler2D leaves;uniform vec2 drift;uniform float strength;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-       vec2 coord=vMapUv*vec2(3.8,3.);
+       vec2 coord=vGround.xz*.24;
        float mask=texture2D(leaves,coord+drift,.95).r;
        float holes=texture2D(leaves,coord*1.82-drift,1.35).r;
        float light=smoothstep(.09,.94,mask*.75+holes*.25);
        outgoingLight*=mix(vec3(1.),mix(vec3(.37,.49,.72),vec3(1.22,1.14,1.02),light),strength);
        if(detail>.5){
-         vec3 grain=texture2D(map,vMapUv*19.).rgb;
+         vec3 grain=texture2D(leaves,coord*19.).rgb;
          outgoingLight*=.93+.14*grain;
          outgoingLight+=vec3(.16,.093,.036)*pow(light,5.)*smoothstep(.1,.95,holes);
        }
@@ -58,8 +58,8 @@ export function sunlight(scene,renderer,park){
     }
     o.material=mat;o.receiveShadow=true
    }else if(o.material.isMeshLambertMaterial&&!o.material.alphaTest){
-    o.castShadow=true
-    o.receiveShadow=!o.isInstancedMesh
+    o.castShadow=!o.name.match(/Sprout|Thistle|Seed|Foxtail|Daisy|Clover/)
+    o.receiveShadow=false
    }
  })
  const disk=document.createElement('canvas')
@@ -74,6 +74,7 @@ export function sunlight(scene,renderer,park){
  const contact=new T.CanvasTexture(disk)
  contact.colorSpace=T.SRGBColorSpace
  function ultra(on){
+  renderer.shadowMap.type=on?T.PCFSoftShadowMap:T.BasicShadowMap
   detail.value=+on
   const n=on?2048:1024
   if(sun.shadow.mapSize.x!==n){
