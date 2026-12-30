@@ -16,10 +16,16 @@ row(-68,1,[[31,52,-100,28,'인생네컷|골목국수|오락실'],[53,77,-98,38,'
 for(let z of [-94,-58,30,65])blocks.push({x:-49,z:z+14,w:47,d:28,front:z,h:50+Math.abs(z)%33,dir:1,names:['서울타워','메가박스','강남피자','패션몰']})
 export const props=[[80,-16,7,2],[17,-76,2,7],[161,-16,9,1.5]]
 for(let x=35;x<316;x+=14)if(Math.abs(x-80)>7&&Math.abs(x-161)>8)props.push([x,-16,1,1])
+const obstacles=props.slice()
+for(let j=0;j<22;j++){
+ let x=32+j*12
+ if(![80,161,173,86].some(v=>Math.abs(x-v)<7))obstacles.push([x,j%2?16:-15,.46,.46])
+}
+for(let x=32;x<193;x+=14)for(let z of [-15.2,15.2])obstacles.push([x,z,.34,.34])
 export function walkable(x,z,r=.35){
  if(x< -65||x>315||z< -85||z>52)return false
  for(const b of blocks)if(Math.abs(b.x-x)<b.w/2+r&&Math.abs(b.z-z)<b.d/2+1.35+r)return false
- return !props.some(([a,b,w,d])=>Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)
+ return !obstacles.some(([a,b,w,d])=>Math.abs(a-x)<w/2+r&&Math.abs(b-z)<d/2+r)
 }
 export const inside=p=>walkable(p.x,p.z)
 export function clear(a,b){
