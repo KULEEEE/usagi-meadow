@@ -1,0 +1,46 @@
+name: Publish Seoul walk
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      runner:
+        type: choice
+        options: [macos-15, ubuntu-24.04-arm, ubuntu-latest]
+        default: macos-15
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: seoul-pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Stage public files only
+        run: |
+          mkdir site
+          git archive HEAD -- . ':!_legacy' ':!.github' ':!.gitignore' | tar -x -C site
+          test -s site/index.html && test -s site/bundle.js
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Check live HTML and JavaScript
+        run: |
+          for attempt in {1..20}; do
+            if curl -fsSL 'https://kuleeee.github.io/usagi-meadow/' | cmp - site/index.html && curl -fsSL "https://kuleeee.github.io/usagi-meadow/bundle.js?check=$GITHUB_SHA" | cmp - site/bundle.js; then exit 0; fi
+            sleep 10
+          done
+          exit 1
