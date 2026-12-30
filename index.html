@@ -1,4 +1,4 @@
-<!doctype html><html lang=ko><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no"><title>우사기의 야하! 서울 산책 · 광화문 13</title><link rel=icon href="data:,">
+<!doctype html><html lang=ko><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no"><title>우사기의 야하! 서울 산책 · 광화문 16</title><link rel=icon href="data:,">
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;overflow:hidden;overscroll-behavior:none;background:#9ae2fc;color:#533425;font:bold 15px system-ui}
@@ -50,7 +50,7 @@ header{gap:6px;padding:0 10px}
 @media(pointer:fine){#stick{display:none}}
 @media(max-height:500px){#stick{bottom:20px}}
 </style>
-<style>#locations{position:fixed;top:65px;left:10px;z-index:8;background:#18342eef;padding:12px;border-radius:20px;width:min(286px,94vw)}#locations button{width:46%;margin:2%;font-size:14px;padding:0}@media(min-width:700px){footer{justify-content:flex-start;padding-left:20px}}#credit{z-index:2;position:fixed;bottom:1px;right:8px;color:white;text-shadow:0 1px 3px #222;font-size:10px}</style><div id=locations hidden></div><a id=credit href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a><canvas></canvas><div id="stick" aria-label="이동 조이스틱"><i></i></div><header><button id=view>산책 지도 ↗</button><button id=market>장비점</button><button id=sound aria-label="소리">♪</button><button id=pause aria-label="일시정지">Ⅱ</button></header>
+<style>#locations{max-height:70vh;overflow:auto;touch-action:pan-y;position:fixed;top:65px;left:10px;z-index:8;background:#18342eef;padding:12px;border-radius:20px;width:min(286px,94vw)}#locations button{width:46%;margin:2%;font-size:14px;padding:0}@media(min-width:700px){footer{justify-content:flex-start;padding-left:20px}}#credit{z-index:2;position:fixed;bottom:1px;right:8px;color:white;text-shadow:0 1px 3px #222;font-size:10px}</style><div id=locations hidden></div><a id=credit href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a><canvas></canvas><div id="stick" aria-label="이동 조이스틱"><i></i></div><header><button id=view>산책 지도 ↗</button><button id=market>장비점</button><button id=sound aria-label="소리">♪</button><button id=pause aria-label="일시정지">Ⅱ</button></header>
 <div hidden id=garden></div><button hidden id=near>가까운 풀</button>
 <section hidden id=shop><h2>초록 장비점</h2><div id=balance></div><p>장갑은 넓게, 운동화는 빠르게!<br>바구니는 포기당 보수 +1장<br>산책 전용 · 마지막 강화는 황금 씨앗 필요</p><div id=shelf></div><button id=leave>산책 계속하기</button></section>
 <div id=pin hidden>▼</div><footer><div><span id=tip>광화문으로 가는 중…</span><meter id=bar hidden min=0 max=120 low=60 high=80 optimum=100></meter></div></footer>
@@ -60,4 +60,4 @@ header{gap:6px;padding:0 10px}
 <script>
 function fail(){document.querySelector('aside').hidden=false;document.getElementById('message').textContent='불러오기 실패 · WebGL 2 확인';document.getElementById('resume').hidden=true;document.getElementById('reset').onclick=()=>location.reload()}
 const timeout=setTimeout(fail,12000)
-</script><script src="bundle.js?v=13" onerror="fail()"></script></html>
+</script><script src="bundle.js?v=16" onerror="fail()"></script></html>
